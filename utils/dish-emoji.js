@@ -13,7 +13,7 @@ const DISH_EMOJI_RULES = [
     { emoji: "🦑", words: ["mực"] },
     { emoji: "🐟", words: ["cá"] },
     { emoji: "🍗", words: ["gà", "ngan", "vịt"] },
-    { emoji: "🥩", words: ["bò"] },
+    { emoji: "🥩", words: ["bò", "bê"] },
     { emoji: "🍖", words: ["sườn", "thịt", "ba chỉ", "lợn", "heo", "giò", "thăn", "nem"] },
     { emoji: "🍳", words: ["trứng"] },
     { emoji: "🥗", words: ["chay", "rau", "đậu", "nấm", "salad"] },
@@ -26,9 +26,21 @@ const DISH_EMOJI_REGEXES = DISH_EMOJI_RULES.map(({ emoji, words }) => ({
     regex: new RegExp(`(?<!\\p{L})(?:${words.join("|")})(?!\\p{L})`, "u"),
 }));
 
-function getDishEmoji(dish) {
-    const text = String(dish ?? "").normalize("NFC").toLocaleLowerCase("vi-VN");
-    return DISH_EMOJI_REGEXES.find(({ regex }) => regex.test(text))?.emoji || DEFAULT_DISH_EMOJI;
+// Tên món từ sheet -> 1 dòng gọn. Từ T11 mỗi suất là combo 2 món nối bằng "+",
+// HR gõ dấu cách không đều ("Bê xào xả ớt+ nem thịt") nên chuẩn hóa thành " + "
+function formatDishText(dish) {
+    return String(dish ?? "")
+        .replace(/\s+/g, " ")
+        .replace(/\s*\+\s*/g, " + ")
+        .trim();
 }
 
-module.exports = { getDishEmoji };
+// Combo "A + B" lấy emoji theo món đầu (món chính), không có thì xét cả chuỗi
+function getDishEmoji(dish) {
+    const text = String(dish ?? "").normalize("NFC").toLocaleLowerCase("vi-VN");
+    const first = text.split("+")[0];
+    const match = (t) => DISH_EMOJI_REGEXES.find(({ regex }) => regex.test(t))?.emoji;
+    return match(first) || match(text) || DEFAULT_DISH_EMOJI;
+}
+
+module.exports = { getDishEmoji, formatDishText };

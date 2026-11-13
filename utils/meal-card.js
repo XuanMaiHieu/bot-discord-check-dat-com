@@ -19,7 +19,7 @@ const {
     startOfDay,
 } = require("./workdays");
 const { isEmptyMeal } = require("./meal-sheet");
-const { getDishEmoji } = require("./dish-emoji");
+const { getDishEmoji, formatDishText } = require("./dish-emoji");
 
 // customId của nút "📅 Xem cả tuần" (đăng ký trong commands/meal.js)
 const MEAL_WEEK_BUTTON_ID = "meal:week";
@@ -34,7 +34,7 @@ const MAX_PEOPLE_IN_CARD = 10;
 
 // Tên món lấy từ sheet: gộp xuống dòng, chặn ký tự markdown làm vỡ định dạng
 function cleanDish(dish) {
-    return escapeMarkdown(String(dish ?? "").replace(/\s+/g, " ").trim());
+    return escapeMarkdown(formatDishText(dish));
 }
 
 function cleanText(text) {
