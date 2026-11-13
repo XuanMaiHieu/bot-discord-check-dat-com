@@ -1,13 +1,13 @@
 /**
- * Vẽ ảnh bìa (poster) cho thẻ báo cơm 12h: nền màu theo thứ, tên món cỡ lớn,
- * emoji món, dải "Ngày mai". Font và emoji: xem poster-kit.js.
+ * Layout gốc (1200x520): nền gradient theo thứ, tên món cỡ lớn, emoji món,
+ * dải "Ngày mai" ở đáy.
+ * Christmas: nền đỏ/xanh thông, dây đèn trên đầu, tuyết rơi, mũ Noel trên emoji.
  */
-const { createCanvas } = require("@napi-rs/canvas");
-const { WEEKDAY_LONG, WEEKDAY_SHORT, formatDayMonth, isWeekend } = require("./workdays");
-const { isEmptyMeal } = require("./meal-sheet");
-const { getDishEmoji } = require("./dish-emoji");
-const { loadEmojiImage, truncateToWidth } = require("./poster-kit");
-const { WEEKEND_GREETING } = require("./meal-card");
+const { WEEKDAY_SHORT, formatDayMonth } = require("../../workdays");
+const { getDishEmoji } = require("../../dish-emoji");
+const { WEEKEND_GREETING } = require("../../meal-card");
+const { fitText, truncateToWidth, loadEmojiImage } = require("../kit");
+const X = require("../christmas");
 
 const WIDTH = 1200;
 const HEIGHT = 520;
@@ -25,41 +25,16 @@ const WEEKDAY_GRADIENTS = [
     ["#ec4899", "#be185d"], // T6
     ["#8b5cf6", "#6d28d9"], // T7 (làm bù)
 ];
+// Giáng sinh: xen kẽ đỏ / xanh thông theo ngày
+const CHRISTMAS_GRADIENTS = [
+    ["#D32F2F", "#7F0E1C"],
+    ["#1E7A46", "#0B3D22"],
+];
 
-// Chia chữ theo từ cho vừa `maxWidth` với font đang đặt trên ctx.
-// Một từ dài hơn maxWidth vẫn nằm nguyên trên 1 dòng (nơi gọi tự cắt bớt).
-function wrapWords(ctx, text, maxWidth) {
-    const lines = [];
-    let current = "";
-    for (const word of text.split(/\s+/)) {
-        const candidate = current ? `${current} ${word}` : word;
-        if (!current || ctx.measureText(candidate).width <= maxWidth) {
-            current = candidate;
-        } else {
-            lines.push(current);
-            current = word;
-        }
-    }
-    if (current) lines.push(current);
-    return lines;
-}
-
-// Chia chữ thành tối đa `maxLines` dòng vừa `maxWidth`, tự giảm cỡ chữ.
-// Trả về null nếu không vừa kể cả ở cỡ nhỏ nhất.
-function fitLines(ctx, text, { maxWidth, maxLines, maxSize, minSize, font }) {
-    for (let size = maxSize; size >= minSize; size -= 4) {
-        ctx.font = `${size}px "${font}"`;
-        const lines = wrapWords(ctx, text, maxWidth);
-
-        if (lines.length <= maxLines && lines.every((l) => ctx.measureText(l).width <= maxWidth)) {
-            return { size, lines };
-        }
-    }
-    return null;
-}
-
-function drawBackground(ctx, date) {
-    const [light, dark] = WEEKDAY_GRADIENTS[date.getDay()];
+function drawBackground(ctx, view, christmas) {
+    const [light, dark] = christmas
+        ? CHRISTMAS_GRADIENTS[view.date.getDate() % 2]
+        : WEEKDAY_GRADIENTS[view.weekday];
     const gradient = ctx.createLinearGradient(0, 0, WIDTH, HEIGHT);
     gradient.addColorStop(0, light);
     gradient.addColorStop(1, dark);
@@ -74,55 +49,54 @@ function drawBackground(ctx, date) {
     ctx.beginPath();
     ctx.arc(WIDTH - 60, HEIGHT + 40, 180, 0, Math.PI * 2);
     ctx.fill();
+
+    if (christmas) {
+        X.drawSnowfall(ctx, WIDTH, HEIGHT, { count: 70, seed: "classic", color: "rgba(255,255,255,0.35)" });
+        X.drawSnowflakes(ctx, WIDTH, HEIGHT, { count: 5, seed: "classic-f", color: "rgba(255,255,255,0.18)", area: [700, 40, 480, 360] });
+    }
 }
 
-function drawHeader(ctx, date) {
-    const label = "CƠM TRƯA HÔM NAY";
+function drawHeader(ctx, view, christmas) {
+    const label = christmas ? "CƠM TRƯA GIÁNG SINH" : "CƠM TRƯA HÔM NAY";
+    const top = christmas ? 62 : 50;
     ctx.font = '26px "BVP Bold"';
     ctx.textBaseline = "middle";
     const labelWidth = ctx.measureText(label).width;
 
-    ctx.fillStyle = "rgba(255,255,255,0.22)";
+    ctx.fillStyle = christmas ? "rgba(255,255,255,0.95)" : "rgba(255,255,255,0.22)";
     ctx.beginPath();
-    ctx.roundRect(PADDING_LEFT, 50, labelWidth + 40, 50, 25);
+    ctx.roundRect(PADDING_LEFT, top, labelWidth + 40, 50, 25);
     ctx.fill();
-    ctx.fillStyle = "#fff";
-    ctx.fillText(label, PADDING_LEFT + 20, 76);
+    ctx.fillStyle = christmas ? X.XMAS.red : "#fff";
+    ctx.fillText(label, PADDING_LEFT + 20, top + 26);
 
     const dayText =
-        `${WEEKDAY_LONG[date.getDay()].toLocaleUpperCase("vi-VN")} · ${formatDayMonth(date)}` +
-        (isWeekend(date) ? " · LÀM BÙ" : "");
+        `${view.weekdayLong.toLocaleUpperCase("vi-VN")} · ${view.dayMonth}` + (view.isMakeup ? " · LÀM BÙ" : "");
     ctx.font = '26px "BVP SemiBold"';
     ctx.fillStyle = "rgba(255,255,255,0.9)";
-    ctx.fillText(dayText, PADDING_LEFT + labelWidth + 64, 76);
+    ctx.fillText(dayText, PADDING_LEFT + labelWidth + 64, top + 26);
 }
 
-function drawDish(ctx, dish) {
+function drawDish(ctx, dish, christmas) {
     // 1 dòng tối đa 104px; cần 2 dòng thì tối đa 80px để không đè tên người.
     // Khối chữ căn giữa theo chiều dọc trong vùng 118..350
-    const font = "BVP ExtraBold";
-    let fit =
-        fitLines(ctx, dish, { maxWidth: DISH_MAX_WIDTH, maxLines: 1, maxSize: 104, minSize: 72, font }) ||
-        fitLines(ctx, dish, { maxWidth: DISH_MAX_WIDTH, maxLines: 2, maxSize: 80, minSize: 44, font });
-
-    // Tên món quá dài kể cả 2 dòng cỡ nhỏ nhất: xếp 2 dòng, dòng 2 cắt bớt
-    if (!fit) {
-        ctx.font = `44px "${font}"`;
-        const [first, ...rest] = wrapWords(ctx, dish, DISH_MAX_WIDTH);
-        const lines = [first, ...(rest.length ? [rest.join(" ")] : [])];
-        fit = { size: 44, lines: lines.map((line) => truncateToWidth(ctx, line, DISH_MAX_WIDTH)) };
+    const family = "BVP ExtraBold";
+    let fit = fitText(ctx, dish, { maxWidth: DISH_MAX_WIDTH, maxLines: 1, maxSize: 104, minSize: 72, family, step: 4 });
+    if (ctx.measureText(fit.lines[0]).width > DISH_MAX_WIDTH || fit.lines[0].endsWith("…")) {
+        fit = fitText(ctx, dish, { maxWidth: DISH_MAX_WIDTH, maxLines: 2, maxSize: 80, minSize: 44, family, step: 4 });
     }
 
-    ctx.font = `${fit.size}px "${font}"`;
+    ctx.font = `${fit.size}px "${family}"`;
     ctx.fillStyle = "#fff";
     ctx.textBaseline = "alphabetic";
     ctx.shadowColor = "rgba(0,0,0,0.18)";
     ctx.shadowBlur = 12;
     ctx.shadowOffsetY = 4;
 
+    const top = christmas ? 128 : 118;
     const lineHeight = fit.size * 1.15;
     const blockHeight = fit.size + (fit.lines.length - 1) * lineHeight;
-    const firstBaseline = 118 + (232 - blockHeight) / 2 + fit.size * 0.92;
+    const firstBaseline = top + (232 - blockHeight) / 2 + fit.size * 0.92;
     fit.lines.forEach((line, i) => {
         ctx.fillText(line, PADDING_LEFT - 2, firstBaseline + i * lineHeight);
     });
@@ -136,100 +110,93 @@ function drawName(ctx, name) {
     ctx.font = '32px "BVP Medium"';
     ctx.fillStyle = "rgba(255,255,255,0.88)";
     ctx.textBaseline = "middle";
-    ctx.fillText(truncateToWidth(ctx, name, DISH_MAX_WIDTH), PADDING_LEFT, 388);
+    ctx.fillText(truncateToWidth(ctx, name, DISH_MAX_WIDTH), PADDING_LEFT, 392);
 }
 
-async function drawDishEmoji(ctx, dish) {
+async function drawDishEmoji(ctx, dish, christmas) {
     const image = await loadEmojiImage(getDishEmoji(dish), 520);
     if (!image) return;
 
     ctx.save();
-    ctx.translate(WIDTH - 190, 190);
+    ctx.translate(WIDTH - 190, 200);
     ctx.rotate(-0.12);
     ctx.shadowColor = "rgba(0,0,0,0.25)";
     ctx.shadowBlur = 30;
     ctx.shadowOffsetY = 12;
     ctx.drawImage(image, -130, -130, 260, 260);
     ctx.restore();
+
+    if (christmas) {
+        X.drawHolly(ctx, WIDTH - 300, 318, 120, { angle: -15 });
+        X.drawOrnament(ctx, WIDTH - 60, 120, 26, X.XMAS.gold, { string: 80, stringColor: "rgba(255,255,255,0.6)" });
+        X.drawOrnament(ctx, WIDTH - 380, 76, 18, "#FFFFFF", { string: 40, stringColor: "rgba(255,255,255,0.6)" });
+    }
 }
 
-async function drawTomorrow(ctx, tomorrow) {
-    const centerY = HEIGHT - FOOTER_HEIGHT / 2;
+function drawFooterBar(ctx) {
     ctx.fillStyle = "rgba(0,0,0,0.22)";
     ctx.fillRect(0, HEIGHT - FOOTER_HEIGHT, WIDTH, FOOTER_HEIGHT);
+}
 
-    const label = `NGÀY MAI · ${WEEKDAY_SHORT[tomorrow.date.getDay()]} ${formatDayMonth(tomorrow.date)}`;
+async function drawTomorrow(ctx, footer) {
+    const centerY = HEIGHT - FOOTER_HEIGHT / 2;
+    drawFooterBar(ctx);
+
+    const label = `NGÀY MAI · ${WEEKDAY_SHORT[footer.date.getDay()]} ${formatDayMonth(footer.date)}`;
     ctx.font = '26px "BVP Bold"';
     ctx.fillStyle = "rgba(255,255,255,0.75)";
     ctx.textBaseline = "middle";
     ctx.fillText(label, PADDING_LEFT, centerY);
 
     let x = PADDING_LEFT + ctx.measureText(label).width + 30;
-    const empty = isEmptyMeal(tomorrow.value);
-    const icon = await loadEmojiImage(empty ? "⚪" : getDishEmoji(tomorrow.value), 80);
+    const icon = await loadEmojiImage(footer.empty ? "⚪" : getDishEmoji(footer.text), 80);
     if (icon) {
         ctx.drawImage(icon, x, centerY - 20, 40, 40);
         x += 56;
     }
 
-    const text = empty
-        ? "Chưa đặt cơm — nhớ đặt nhé!"
-        : String(tomorrow.value).replace(/\s+/g, " ").trim();
     ctx.font = '30px "BVP Bold"';
     ctx.fillStyle = "#fff";
-    ctx.fillText(truncateToWidth(ctx, text, WIDTH - x - 40), x, centerY + 1);
+    ctx.fillText(truncateToWidth(ctx, footer.text, WIDTH - x - 40), x, centerY + 1);
 }
 
 // Thứ 6 không có cơm thứ 7: dải cuối là lời chúc cuối tuần, tự giảm cỡ chữ cho vừa
-async function drawWeekendGreeting(ctx) {
+async function drawWeekendGreeting(ctx, christmas) {
     const centerY = HEIGHT - FOOTER_HEIGHT / 2;
-    ctx.fillStyle = "rgba(0,0,0,0.22)";
-    ctx.fillRect(0, HEIGHT - FOOTER_HEIGHT, WIDTH, FOOTER_HEIGHT);
+    drawFooterBar(ctx);
 
     let x = PADDING_LEFT;
-    const icon = await loadEmojiImage("🎉", 80);
+    const icon = await loadEmojiImage(christmas ? "🎄" : "🎉", 80);
     if (icon) {
         ctx.drawImage(icon, x, centerY - 20, 40, 40);
         x += 56;
     }
 
+    const greeting = christmas ? "Giáng sinh an lành, cuối tuần vui vẻ nha!" : WEEKEND_GREETING;
     const maxWidth = WIDTH - x - 40;
     let size = 30;
     ctx.font = `${size}px "BVP Bold"`;
-    while (size > 22 && ctx.measureText(WEEKEND_GREETING).width > maxWidth) {
+    while (size > 22 && ctx.measureText(greeting).width > maxWidth) {
         size -= 2;
         ctx.font = `${size}px "BVP Bold"`;
     }
     ctx.fillStyle = "#fff";
     ctx.textBaseline = "middle";
-    ctx.fillText(truncateToWidth(ctx, WEEKEND_GREETING, maxWidth), x, centerY + 1);
+    ctx.fillText(truncateToWidth(ctx, greeting, maxWidth), x, centerY + 1);
 }
 
-/**
- * Vẽ poster báo cơm, trả về Buffer PNG.
- * @param {object} p
- * @param {string} p.dish - Món hôm nay
- * @param {string} p.name - Tên người đặt
- * @param {Date} p.date - Ngày hôm nay
- * @param {{date: Date, value: string}|null} p.tomorrow - null = không vẽ dải Ngày mai
- * @param {boolean} p.weekendGreeting - Không có ngày mai thì vẽ dải chúc cuối tuần
- */
-async function renderMealPoster({ dish, name, date, tomorrow = null, weekendGreeting = false }) {
-    const canvas = createCanvas(WIDTH, HEIGHT);
-    const ctx = canvas.getContext("2d");
-    const dishText = String(dish ?? "").replace(/\s+/g, " ").trim();
-
-    drawBackground(ctx, date);
-    await drawDishEmoji(ctx, dishText);
-    drawHeader(ctx, date);
-    drawDish(ctx, dishText);
-    drawName(ctx, String(name ?? "").trim());
-    if (tomorrow) await drawTomorrow(ctx, tomorrow);
-    else if (weekendGreeting) await drawWeekendGreeting(ctx);
-
-    return canvas.encode("png");
+async function draw(ctx, view, { theme }) {
+    const christmas = theme === "christmas";
+    drawBackground(ctx, view, christmas);
+    await drawDishEmoji(ctx, view.dishText, christmas);
+    if (christmas) {
+        X.drawStringLights(ctx, -20, 14, WIDTH + 20, 14, { sag: 26, count: 18, wire: "rgba(0,0,0,0.35)", bulb: 8 });
+    }
+    drawHeader(ctx, view, christmas);
+    drawDish(ctx, view.dishText, christmas);
+    drawName(ctx, view.name);
+    if (view.footer.kind === "tomorrow") await drawTomorrow(ctx, view.footer);
+    else if (view.footer.kind === "weekend") await drawWeekendGreeting(ctx, christmas);
 }
 
-module.exports = {
-    renderMealPoster,
-};
+module.exports = { id: "classic", title: "Gốc (gradient)", width: WIDTH, height: HEIGHT, draw };

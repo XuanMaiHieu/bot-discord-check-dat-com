@@ -22,6 +22,7 @@ const {
 const { cardPayload } = require("../utils/card-message");
 const { parseDayMonth, formatLongDay, isWorkingDay } = require("../utils/workdays");
 const { denyUnlessRoot } = require("../utils/admin");
+const { LAYOUTS: POSTER_LAYOUTS, THEMES: POSTER_THEMES, currentTheme } = require("../utils/meal-poster/schedule");
 
 // Định nghĩa command /abcom
 const abcomCommand = new SlashCommandBuilder()
@@ -58,6 +59,20 @@ const testMealCommand = new SlashCommandBuilder()
             .setName("ngay")
             .setDescription("Giả lập ngày DD/MM, vd 18/09 để xem thẻ thứ 6 (bỏ trống = hôm nay)")
             .setRequired(false)
+    )
+    .addStringOption((option) =>
+        option
+            .setName("layout")
+            .setDescription("Xem thử 1 layout poster (bỏ trống = layout của ngày đó)")
+            .setRequired(false)
+            .addChoices(...POSTER_LAYOUTS.map((l) => ({ name: l.title, value: l.id })))
+    )
+    .addStringOption((option) =>
+        option
+            .setName("theme")
+            .setDescription("Xem thử 1 theme poster (bỏ trống = theme đang bật)")
+            .setRequired(false)
+            .addChoices(...POSTER_THEMES.map((t) => ({ name: t.title, value: t.id })))
     )
     .toJSON();
 
@@ -234,13 +249,19 @@ async function handleTestMealCommand(interaction, deps) {
             targetUserIds: [target.id],
             date,
             deliverToId: interaction.user.id,
+            posterLayout: interaction.options.getString("layout"),
+            posterTheme: interaction.options.getString("theme"),
         });
+
+        const themeId = interaction.options.getString("theme") || currentTheme();
+        const themeTitle = POSTER_THEMES.find((t) => t.id === themeId)?.title || themeId;
 
         const lines = [
             `🍽️ **Đã chạy thử thẻ báo cơm**`,
             `**Ngày giả lập:** ${formatLongDay(date)}` +
             (isWorkingDay(date) ? "" : " _(không phải ngày làm việc, cron thật sẽ bỏ qua)_"),
             `**Thẻ của:** ${target.tag} (gửi về DM của bạn)`,
+            `**Theme poster:** ${themeTitle} (layout xem ở dòng kết quả bên dưới)`,
             `**Kết quả:** ${report.sent} đã gửi / ${report.skipped} bỏ qua / ${report.failed} lỗi`,
         ];
         if (report.error) lines.push(`**Lỗi:** ${report.error}`);

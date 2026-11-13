@@ -19,6 +19,7 @@ const MODULES = [
     require("./clean-standup"), // /don-standup
     require("./check-users"), // /check-users
     require("./sheet-admin"), // /configsheet, /testsheetcheck
+    require("./poster-admin"), // /poster-theme
 ];
 
 const commands = MODULES.flatMap((m) => m.commands || []);

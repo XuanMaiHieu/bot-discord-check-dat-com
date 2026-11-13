@@ -1,0 +1,197 @@
+/**
+ * Nhật báo 12h (864x1080): trang nhất báo, tít lớn là tên món, "ảnh" minh họa
+ * là icon món kèm chú thích, hộp dự báo ngày mai ở chân trang.
+ * Combo = tít 2 món nối "sánh đôi cùng" + 2 ảnh; món lẻ = tít lớn + 1 ảnh rộng.
+ * Christmas: "Nhật Báo Giáng Sinh", ấn bản đặc biệt, viền đỏ - xanh, tầm gửi.
+ */
+const K = require("../kit");
+const X = require("../christmas");
+
+const W = 864;
+const H = 1080;
+const PAD = 48;
+
+const PALETTES = {
+    default: {
+        bg: "#F3EBD8",
+        ink: "#1A1A1A",
+        muted: "#4A4A4A",
+        accent: "#B91C1C",
+        photo: "#E9DFC6",
+        ruleTop: "#1A1A1A",
+        title: "Nhật Báo Cơm Trưa",
+        kicker: "TIN NÓNG",
+        joiner: "— sánh đôi cùng —",
+        noteBg: "#1A1A1A",
+        noteInk: "#F3EBD8",
+    },
+    christmas: {
+        bg: "#FFF6E5",
+        ink: "#1A2E22",
+        muted: "#4F4A3F",
+        accent: "#C8102E",
+        photo: "#F3E2C4",
+        ruleTop: "#C8102E",
+        title: "Nhật Báo Giáng Sinh",
+        kicker: "ẤN BẢN ĐẶC BIỆT",
+        joiner: "— cùng đón Noel với —",
+        noteBg: "#14532D",
+        noteInk: "#FFF6E5",
+    },
+};
+
+const NOTES = {
+    default: ["Nghỉ ngơi nhé!", "Đầu tuần nạp năng lượng!", "Ăn no làm khỏe!", "Giữa tuần rồi, cố lên!", "Sắp cuối tuần rồi!", "Thứ 6 vui vẻ!", "Làm bù vất vả rồi!"],
+    christmas: ["Giáng sinh an lành!", "Tuần lễ Noel bắt đầu!", "Ấm bụng ngày đông!", "Ho ho ho, ăn thôi!", "Sắp tới Noel rồi!", "Thứ 6 an lành!", "Làm bù mùa lễ hội!"],
+};
+
+// Playfair vẽ dấu tiếng Việt chồng trên chữ IN HOA bị lỗi ("SỐT" -> "SÔT"),
+// nên tên món viết hoa toàn bộ thì đổi sang viết hoa chữ đầu
+function pf(value) {
+    const s = String(value ?? "");
+    if (s !== s.toLocaleUpperCase("vi-VN")) return s;
+    const lower = s.toLocaleLowerCase("vi-VN");
+    return lower ? lower[0].toLocaleUpperCase("vi-VN") + lower.slice(1) : lower;
+}
+
+function drawMasthead(ctx, view, p, christmas) {
+    ctx.fillStyle = p.ruleTop;
+    ctx.fillRect(PAD, PAD, W - PAD * 2, 6);
+    if (christmas) {
+        ctx.fillStyle = X.XMAS.green;
+        ctx.fillRect(PAD, PAD + 8, W - PAD * 2, 3);
+    }
+    const fit = K.fitText(ctx, p.title, { maxWidth: W - PAD * 2 - (christmas ? 140 : 0), maxLines: 1, maxSize: 74, minSize: 48, family: "PF Black" });
+    K.text(ctx, fit.lines[0], W / 2, PAD + 58, { size: fit.size, family: "PF Black", color: p.ink, align: "center" });
+    if (christmas) {
+        X.drawHolly(ctx, PAD + 34, PAD + 58, 70, { angle: -20 });
+        X.drawHolly(ctx, W - PAD - 34, PAD + 58, 70, { angle: 20 });
+    }
+    K.line(ctx, PAD, PAD + 106, W - PAD, PAD + 106, p.ink, 2);
+    const sub = PAD + 128;
+    K.text(ctx, `SỐ RA ${view.weekdayLong.toLocaleUpperCase("vi-VN")} · ${view.dayMonth}/${view.date.getFullYear()}`, PAD, sub, { size: 15, family: "BVP SemiBold", color: p.ink, letterSpacing: 1 });
+    K.text(ctx, "VP ABC · HÀ NỘI", W / 2 + 40, sub, { size: 15, family: "BVP SemiBold", color: p.ink, align: "center", letterSpacing: 1 });
+    K.text(ctx, view.isMakeup ? "ẤN BẢN LÀM BÙ" : "ẤN BẢN 12:00", W - PAD, sub, { size: 15, family: "BVP SemiBold", color: view.isMakeup ? p.accent : p.ink, align: "right", letterSpacing: 1 });
+    K.line(ctx, PAD, PAD + 148, W - PAD, PAD + 148, p.ink, 2);
+}
+
+function drawKicker(ctx, view, p) {
+    const y = PAD + 186;
+    const kw = K.measure(ctx, p.kicker, 17, "BVP ExtraBold", 2) + 24;
+    ctx.fillStyle = p.accent;
+    ctx.fillRect(PAD, y - 17, kw, 34);
+    K.text(ctx, p.kicker, PAD + 12, y + 1, { size: 17, family: "BVP ExtraBold", color: "#FFFFFF", letterSpacing: 2 });
+    K.text(ctx, `Độc quyền cho ${view.name}`, PAD + kw + 14, y + 1, { size: 18, family: "BVP SemiBold", color: p.muted, maxWidth: W - PAD * 2 - kw - 14 });
+}
+
+// Tít món, trả về mép dưới
+function drawHeadline(ctx, view, p, top) {
+    const maxWidth = W - PAD * 2;
+    let y = top;
+    if (view.isCombo) {
+        view.dishes.forEach((dish, i) => {
+            const fit = K.fitText(ctx, pf(dish), { maxWidth, maxLines: 2, maxSize: 84, minSize: 44, family: "PF Black" });
+            const fitH = K.blockHeight(fit, 1.18);
+            const lines = fit.lines;
+            ctx.font = K.font(fit.size, "PF Black");
+            lines.forEach((l, j) => K.text(ctx, l, W / 2, y + fit.size * 0.55 + j * fit.size * 1.18, { size: fit.size, family: "PF Black", color: p.ink, align: "center" }));
+            y += fitH + 8;
+            if (i === 0) {
+                K.text(ctx, p.joiner, W / 2, y + 20, { size: 28, family: "PF BoldItalic", color: p.accent, align: "center" });
+                y += 52;
+            }
+        });
+    } else {
+        const fit = K.fitText(ctx, pf(view.dishes[0]), { maxWidth, maxLines: 3, maxSize: 110, minSize: 56, family: "PF Black" });
+        fit.lines.forEach((l, j) => K.text(ctx, l, W / 2, y + fit.size * 0.55 + j * fit.size * 1.18, { size: fit.size, family: "PF Black", color: p.ink, align: "center" }));
+        y += K.blockHeight(fit, 1.18) + 8;
+    }
+    return y;
+}
+
+// "Ảnh" minh họa: khung + icon + chú thích nghiêng
+function drawPhoto(ctx, dish, x, y, w, h, p, iconColor) {
+    ctx.fillStyle = p.photo;
+    ctx.fillRect(x, y, w, h - 40);
+    ctx.strokeStyle = p.ink;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(x + 1, y + 1, w - 2, h - 42);
+    const size = Math.min(w * 0.5, h - 80);
+    K.drawIcon(ctx, dish, { x: x + (w - size) / 2, y: y + (h - 40 - size) / 2, size, color: iconColor });
+    K.text(ctx, pf(dish), x, y + h - 16, { size: 18, family: "PF BoldItalic", color: p.muted, maxWidth: w });
+}
+
+function drawNote(ctx, view, x, y, w, h, p, christmas) {
+    ctx.fillStyle = p.noteBg;
+    ctx.fillRect(x, y, w, h - 40);
+    K.text(ctx, christmas ? "LỜI CHÚC NOEL" : "LỜI NHẮN HÔM NAY", x + 24, y + 36, { size: 15, family: "BVP ExtraBold", color: p.noteInk, letterSpacing: 2 });
+    const fit = K.fitText(ctx, (christmas ? NOTES.christmas : NOTES.default)[view.weekday], { maxWidth: w - 48, maxLines: 3, maxSize: 40, minSize: 24, family: "PF Black" });
+    K.drawLines(ctx, fit, x + 24, y + 62, { family: "PF Black", color: p.noteInk, lineHeight: 1.1 });
+    if (christmas) X.drawSnowflake(ctx, x + w - 46, y + h - 86, 44, "rgba(255,246,229,0.5)");
+}
+
+function drawBottom(ctx, view, p, christmas, y) {
+    const h = 104;
+    const half = (W - PAD * 2) / 2;
+    ctx.strokeStyle = p.ink;
+    ctx.lineWidth = 2;
+    ctx.strokeRect(PAD + 1, y, W - PAD * 2 - 2, h);
+    ctx.fillStyle = christmas ? X.XMAS.red : p.ink;
+    ctx.fillRect(PAD + half, y, half, h);
+
+    const f = view.footer;
+    let label = "BẢN TIN KẾT";
+    let value = "Chúc bạn ăn ngon miệng!";
+    if (f.kind === "tomorrow") {
+        label = `DỰ BÁO NGÀY MAI · ${f.label}`;
+        value = f.text;
+    } else if (f.kind === "weekend") {
+        label = "TIN CUỐI TUẦN";
+        value = christmas ? "Giáng sinh an lành, cuối tuần vui vẻ!" : f.text;
+    }
+    K.text(ctx, label, PAD + 20, y + 28, { size: 15, family: "BVP ExtraBold", color: p.ink, letterSpacing: 2, maxWidth: half - 40 });
+    const fit = K.fitText(ctx, pf(value), { maxWidth: half - 40, maxLines: 2, maxSize: 24, minSize: 16, family: "PF Black" });
+    K.drawLines(ctx, fit, PAD + 20, y + 44, { family: "PF Black", color: p.ink, lineHeight: 1.12 });
+
+    const rx = PAD + half + 20;
+    K.text(ctx, "PHÓNG VIÊN", rx, y + 28, { size: 15, family: "BVP ExtraBold", color: "#FFFFFF", letterSpacing: 2 });
+    const nameFit = K.fitText(ctx, `Bot ABC · cho ${view.firstName}`, { maxWidth: half - 40, maxLines: 2, maxSize: 24, minSize: 16, family: "PF Black" });
+    K.drawLines(ctx, nameFit, rx, y + 44, { family: "PF Black", color: "#FFFFFF", lineHeight: 1.12 });
+}
+
+async function draw(ctx, view, { theme }) {
+    const christmas = theme === "christmas";
+    const p = PALETTES[christmas ? "christmas" : "default"];
+    ctx.fillStyle = p.bg;
+    ctx.fillRect(0, 0, W, H);
+    if (christmas) {
+        // Viền kép đỏ - xanh quanh trang
+        ctx.strokeStyle = X.XMAS.red;
+        ctx.lineWidth = 8;
+        ctx.strokeRect(14, 14, W - 28, H - 28);
+        ctx.strokeStyle = X.XMAS.green;
+        ctx.lineWidth = 3;
+        ctx.strokeRect(26, 26, W - 52, H - 52);
+    }
+
+    drawMasthead(ctx, view, p, christmas);
+    drawKicker(ctx, view, p);
+    const headBottom = drawHeadline(ctx, view, p, PAD + 222);
+
+    const bottomY = H - PAD - 104;
+    const rowTop = headBottom + 18;
+    K.line(ctx, PAD, rowTop, W - PAD, rowTop, p.ink, 2);
+    const rowY = rowTop + 22;
+    const rowH = bottomY - 24 - rowY;
+    const colW = (W - PAD * 2 - 28) / 2;
+    const iconColors = christmas ? [X.XMAS.green, X.XMAS.red] : [p.ink, p.ink];
+    if (view.isCombo) {
+        view.dishes.forEach((dish, i) => drawPhoto(ctx, dish, PAD + i * (colW + 28), rowY, colW, rowH, p, iconColors[i]));
+    } else {
+        drawPhoto(ctx, view.dishes[0], PAD, rowY, colW, rowH, p, iconColors[0]);
+        drawNote(ctx, view, PAD + colW + 28, rowY, colW, rowH, p, christmas);
+    }
+    drawBottom(ctx, view, p, christmas, bottomY);
+}
+
+module.exports = { id: "news", title: "Nhật báo 12h", width: W, height: H, draw };

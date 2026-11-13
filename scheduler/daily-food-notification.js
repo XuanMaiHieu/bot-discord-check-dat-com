@@ -1,4 +1,5 @@
 const cron = require("node-cron");
+const { LAYOUTS, pickLayoutId, fixedLayoutId } = require("../utils/meal-poster/schedule");
 const {
     addDays,
     formatDayMonth,
@@ -24,6 +25,8 @@ const { runHook } = require("../modules");
 const STANDUP_DELAY_MS = 30 * 1000;
 
 const POSTER_FILE_NAME = "com-trua.png";
+
+const layoutTitle = (id) => LAYOUTS.find((l) => l.id === id)?.title || id;
 
 // Người nhận tin cơm 12h
 function loadUsersFromFile() {
@@ -56,13 +59,15 @@ async function sendErrorToUser(client, discordId, message) {
  * @param {Date} options.date - Ngày cần báo (mặc định hôm nay; test có thể giả lập)
  * @param {string|null} options.deliverToId - Test: gửi thẻ về ID này thay vì chủ thẻ,
  *                                            và không DM báo lỗi cho chủ thẻ
+ * @param {string|null} options.posterLayout - Test: ép layout poster (null = theo ngày)
+ * @param {string|null} options.posterTheme - Test: ép theme poster (null = theo .env)
  * @returns {object} { sent, skipped, failed, total, details, error, sentIds }
  *          sentIds = Discord ID của những người đã nhận thẻ báo cơm
  */
 async function runDailyFoodNotification(
     client,
     { resolveSheetName, readSheetGrid },
-    { targetUserIds = null, date = new Date(), deliverToId = null } = {}
+    { targetUserIds = null, date = new Date(), deliverToId = null, posterLayout = null, posterTheme = null } = {}
 ) {
     const report = { sent: 0, skipped: 0, failed: 0, total: 0, details: [], error: null, sentIds: [] };
     const isTest = Boolean(targetUserIds);
@@ -155,6 +160,8 @@ async function runDailyFoodNotification(
                         ? null
                         : { date: tomorrow, value: getMealAt(rows, nameResult.row, tomorrowColumn) },
                 weekendGreeting,
+                // Mỗi người 1 layout riêng mỗi ngày (xem utils/meal-poster/schedule.js)
+                layout: posterLayout || fixedLayoutId() || pickLayoutId(date, nameResult.name || user.name),
             },
         });
     }
@@ -170,6 +177,8 @@ async function runDailyFoodNotification(
                 date: meal.date,
                 tomorrow: meal.tomorrow,
                 weekendGreeting: meal.weekendGreeting,
+                layout: meal.layout,
+                theme: posterTheme,
             }))
         );
     } catch (error) {
@@ -190,7 +199,7 @@ async function runDailyFoodNotification(
             if (result.success) {
                 report.sent++;
                 report.sentIds.push(user.discordId);
-                report.details.push(`✅ ${label}${png ? "" : " (thẻ chữ)"}`);
+                report.details.push(`✅ ${label}${png ? ` · poster ${layoutTitle(meal.layout)}` : " (thẻ chữ)"}`);
             } else {
                 report.failed++;
                 report.details.push(`❌ ${label}: ${result.error}`);
