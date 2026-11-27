@@ -13,6 +13,7 @@ const HELP_FIELDS = [
             "• `/giavang` - Xem giá vàng Phú Quý hôm nay\n" +
             "• `/giaxang` - Xem giá xăng dầu Petrolimex, bật báo khi giá đổi\n" +
             "• `/uongnuoc` - Bot nhắc uống nước trong giờ làm, đếm cốc giúp bạn\n" +
+            "• `/quote` - Nhận trích dẫn truyền cảm hứng lúc 9h sáng (song ngữ, có câu riêng cuối tuần)\n" +
             "• `/fbdate`, `/fbname` - Lịch thi đấu Ngoại hạng Anh\n" +
             "• `/help` - Xem hướng dẫn này",
     },

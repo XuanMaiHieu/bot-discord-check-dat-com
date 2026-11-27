@@ -21,9 +21,14 @@ const WELCOME = {
             title: "💧 Nhắc uống nước",
             text: "Bot nhắc trong giờ làm, đếm ml giúp bạn, cuối ngày có tổng kết. Gõ `/uongnuoc` để bật",
         },
+        {
+            key: "quote",
+            title: "✨ Quote truyền cảm hứng 9h sáng",
+            text: "Mỗi sáng 9:00 gửi 1 trích dẫn song ngữ Anh – Việt (cuối tuần có câu thư giãn ngày nghỉ). Gõ `/quote` để bật",
+        },
     ],
     seeButton: "Xem ngay",
-    commandsHint: "-# Gõ /abcom · /giavang · /giaxang · /fbdate · /uongnuoc bất cứ lúc nào, hoặc /help để xem hướng dẫn",
+    commandsHint: "-# Gõ /abcom · /giavang · /giaxang · /fbdate · /uongnuoc · /quote bất cứ lúc nào, hoặc /help để xem hướng dẫn",
     outro: "Có gì chưa ổn hoặc muốn tắt bớt tin nào thì nhắn {admin} nhé. Chúc bạn trở lại thật suôn sẻ 💪",
 };
 
