@@ -116,9 +116,10 @@ function buildMorningQuoteCard({
 /**
  * Thẻ xem 1 câu ngẫu nhiên (ephemeral), nút Đổi câu khác sửa ngay tại chỗ.
  */
-function buildRandomQuoteCard({ quote, posterFileName = null }) {
+function buildRandomQuoteCard({ quote, posterFileName = null, layoutId = null }) {
     const isRest = quote.category === "weekend";
     const container = new ContainerBuilder().setAccentColor(accentForQuote(quote, isRest));
+    const swapId = layoutId ? `${ACTIONS.swapPrefix}${quote.id}:${layoutId}` : `${ACTIONS.swapPrefix}${quote.id}`;
 
     if (posterFileName) {
         const desc = `“${String(quote.vi).trim()}” — ${String(quote.author).trim()}`.slice(0, 1000);
@@ -126,7 +127,7 @@ function buildRandomQuoteCard({ quote, posterFileName = null }) {
             g.addItems((item) => item.setURL(`attachment://${posterFileName}`).setDescription(desc))
         );
         container.addActionRowComponents((row) =>
-            row.setComponents(button(`${ACTIONS.swapPrefix}${quote.id}`, BUTTONS.swap, "🎲"))
+            row.setComponents(button(swapId, BUTTONS.swap, "🎲"))
         );
         return container;
     }
@@ -135,7 +136,7 @@ function buildRandomQuoteCard({ quote, posterFileName = null }) {
     appendQuoteBody(container, quote);
     divider(container);
     container.addActionRowComponents((row) =>
-        row.setComponents(button(`${ACTIONS.swapPrefix}${quote.id}`, BUTTONS.swap, "🎲"))
+        row.setComponents(button(swapId, BUTTONS.swap, "🎲"))
     );
     return container;
 }

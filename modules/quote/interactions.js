@@ -3,7 +3,8 @@
  */
 const { AttachmentBuilder, MessageFlags, ContainerBuilder } = require("discord.js");
 const store = require("./store");
-const { renderQuotePoster } = require("./poster");
+const { renderQuotePoster, resolveLayoutId } = require("./poster");
+const { ALL_LAYOUT_IDS } = require("./poster/palettes");
 const { SETTINGS } = require("./texts");
 const {
     POSTER_FILE_NAME,
@@ -20,11 +21,22 @@ function pickFromPool({ category = null, excludeId = null } = {}) {
     return filtered[Math.floor(Math.random() * filtered.length)];
 }
 
-async function buildRandomPosterPayload(ctx, quote) {
+function pickRandomLayout(excludeLayout = null) {
+    const candidates =
+        excludeLayout && ALL_LAYOUT_IDS.length > 1
+            ? ALL_LAYOUT_IDS.filter((id) => id !== excludeLayout)
+            : ALL_LAYOUT_IDS;
+    return candidates[Math.floor(Math.random() * candidates.length)];
+}
+
+async function buildRandomPosterPayload(ctx, quote, { excludeLayout = null } = {}) {
     const now = new Date();
-    const isRestDay = quote.category === "weekend";
-    const { png } = await renderQuotePoster({ quote, date: now, isRestDay, isMakeup: false });
-    const card = buildRandomQuoteCard({ quote, posterFileName: png ? POSTER_FILE_NAME : null });
+    const working = ctx.isWorkingDay(now);
+    const isRestDay = !working;
+    const isMakeup = working && (now.getDay() === 0 || now.getDay() === 6);
+    const layout = pickRandomLayout(excludeLayout);
+    const { png, layoutId } = await renderQuotePoster({ quote, date: now, isRestDay, isMakeup, layout });
+    const card = buildRandomQuoteCard({ quote, posterFileName: png ? POSTER_FILE_NAME : null, layoutId });
     const files = png ? [new AttachmentBuilder(png, { name: POSTER_FILE_NAME })] : [];
     return { card, files };
 }
@@ -79,24 +91,30 @@ async function handleSettings(interaction, ctx) {
 
 async function handleRandom(interaction, ctx) {
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
-    const category = ctx.isWorkingDay(new Date()) ? "workday" : "weekend";
-    const quote = pickFromPool({ category });
-    const { card, files } = await buildRandomPosterPayload(ctx, quote);
+    const now = new Date();
+    const working = ctx.isWorkingDay(now);
+    const category = working ? "workday" : "weekend";
+    const quote = pickFromPool({ category, excludeId: store.getDailyQuoteId(now) });
+    const todayLayout = resolveLayoutId({ date: now, isRestDay: !working });
+    const { card, files } = await buildRandomPosterPayload(ctx, quote, { excludeLayout: todayLayout });
     await interaction.editReply(ctx.cardPayload(card, { files }));
 }
 
 async function handleAnother(interaction, ctx, currentId) {
     await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+    const now = new Date();
     const current = store.findQuote(currentId);
     const quote = pickFromPool({ category: current?.category || null, excludeId: currentId });
-    const { card, files } = await buildRandomPosterPayload(ctx, quote);
+    const todayLayout = resolveLayoutId({ date: now, isRestDay: !ctx.isWorkingDay(now) });
+    const { card, files } = await buildRandomPosterPayload(ctx, quote, { excludeLayout: todayLayout });
     await interaction.editReply(ctx.cardPayload(card, { files }));
 }
 
-async function handleSwap(interaction, ctx, currentId) {
+async function handleSwap(interaction, ctx, swapPayload) {
     await interaction.deferUpdate();
+    const [currentId, currentLayout = null] = String(swapPayload).split(":");
     const quote = pickFromPool({ excludeId: currentId });
-    const { card, files } = await buildRandomPosterPayload(ctx, quote);
+    const { card, files } = await buildRandomPosterPayload(ctx, quote, { excludeLayout: currentLayout });
     await interaction.editReply({ ...ctx.cardPayload(card, { files }), attachments: [] });
 }
 

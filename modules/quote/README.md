@@ -32,7 +32,7 @@ Bot gửi 1 câu trích dẫn truyền cảm hứng qua DM lúc **9:00 sáng m�
    - **Ngày nghỉ cuối tuần** (`T7/CN` không làm bù): quote ngày nghỉ (nghỉ ngơi, sống chậm, chánh niệm, tái tạo năng lượng).
 3. **Tương tác trên thẻ:**
    - **🤍 Tâm đắc / ❤️ Đã lưu**: lưu/bỏ lưu câu quote vào danh sách tâm đắc cá nhân.
-   - **🎲 Câu khác**: mở thẻ xem thêm câu ngẫu nhiên tức thì từ kho gộp (AI đã sinh + kho dự phòng).
+   - **🎲 Câu khác**: mở thẻ xem thêm câu ngẫu nhiên tức thì từ kho gộp (trừ các câu đang chờ trong `aiQueue` để không lộ trước câu sáng hôm sau) và xoay ngẫu nhiên qua cả 6 layout poster.
    - **⚙️ Cài đặt**: mở nhanh thẻ `/quote`.
 
 ## Lệnh

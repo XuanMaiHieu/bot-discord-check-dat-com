@@ -328,8 +328,12 @@ function popFromBucket(s, holder, category) {
  */
 function allPoolQuotes(category = null) {
     const s = load();
+    const queuedIds = new Set([
+        ...(s.aiQueue?.workday || []),
+        ...(s.aiQueue?.weekend || []),
+    ]);
     const aiQuotes = Object.values(s.generatedQuotes)
-        .filter((q) => !category || q.category === category)
+        .filter((q) => !queuedIds.has(q.id) && (!category || q.category === category))
         .map(enrichQuote);
     const staticRaw =
         category === "weekend"
@@ -339,6 +343,11 @@ function allPoolQuotes(category = null) {
               : [...WORKDAY_QUOTES, ...WEEKEND_QUOTES];
     const staticQuotes = staticRaw.map((q) => enrichQuote(QUOTES_BY_ID.get(q.id)));
     return [...aiQuotes, ...staticQuotes];
+}
+
+function getDailyQuoteId(date = new Date()) {
+    const s = load();
+    return s.daily?.date === dateKey(date) ? s.daily.quoteId || null : null;
 }
 
 /**
@@ -521,6 +530,7 @@ module.exports = {
     enrichQuote,
     findQuote,
     allPoolQuotes,
+    getDailyQuoteId,
     getDailyPoster,
     refillAiQueue,
     resolveDailyQuote,

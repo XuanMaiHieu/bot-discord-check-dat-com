@@ -355,8 +355,9 @@ async function drawPerforatedStamp(ctx, x, y, w, h, p, symbol) {
     ctx.restore();
 }
 
-function drawPostmark(ctx, cx, cy, date, p) {
+function drawPostmark(ctx, cx, cy, date, p, { isRestDay = true, isMakeup = false } = {}) {
     const d = new Date(date);
+    const stampText = isMakeup ? "LÀM BÙ" : isRestDay ? "CUỐI TUẦN" : "BUỔI SÁNG";
     ctx.save();
     ctx.strokeStyle = p.accent;
     ctx.globalAlpha = 0.65;
@@ -366,7 +367,7 @@ function drawPostmark(ctx, cx, cy, date, p) {
         ctx.arc(cx, cy, r, 0, Math.PI * 2);
         ctx.stroke();
     }
-    K.text(ctx, "CUỐI TUẦN", cx, cy - 13, { size: 12, family: "BVP ExtraBold", color: p.accent, align: "center", letterSpacing: 1.5 });
+    K.text(ctx, stampText, cx, cy - 13, { size: 12, family: "BVP ExtraBold", color: p.accent, align: "center", letterSpacing: 1.5 });
     K.text(ctx, formatDayMonth(d), cx, cy + 12, { size: 16, family: "JBM Bold", color: p.accent, align: "center" });
 
     for (let row = 0; row < 3; row++) {
@@ -380,7 +381,7 @@ function drawPostmark(ctx, cx, cy, date, p) {
     ctx.restore();
 }
 
-async function drawPostcard(ctx, { quote, date, isMakeup }, p) {
+async function drawPostcard(ctx, { quote, date, isRestDay, isMakeup }, p) {
     ctx.fillStyle = p.paper;
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
     K.drawPaperGrain(ctx, WIDTH, HEIGHT, `pc-${quote.id || "q"}`, 0.035);
@@ -389,10 +390,11 @@ async function drawPostcard(ctx, { quote, date, isMakeup }, p) {
 
     // Tem & dấu bưu điện góc phải trên
     await drawPerforatedStamp(ctx, WIDTH - 202, 74, 120, 140, p, quote.symbol);
-    drawPostmark(ctx, WIDTH - 252, 148, date, p);
+    drawPostmark(ctx, WIDTH - 252, 148, date, p, { isRestDay, isMakeup });
 
     const d = new Date(date);
-    K.text(ctx, isMakeup ? "BƯU THIẾP NGÀY LÀM BÙ" : "BƯU THIẾP NGÀY NGHỈ", 86, 112, {
+    const subtitle = isMakeup ? "BƯU THIẾP NGÀY LÀM BÙ" : isRestDay ? "BƯU THIẾP NGÀY NGHỈ" : "BƯU THIẾP BUỔI SÁNG";
+    K.text(ctx, subtitle, 86, 112, {
         size: 17,
         family: "BVP Bold",
         color: p.accent,
@@ -428,8 +430,13 @@ async function drawPostcard(ctx, { quote, date, isMakeup }, p) {
         noteColor: p.muted,
     });
 
+    const closingLine = isRestDay
+        ? "Chúc bạn một ngày cuối tuần thật nhẹ lòng và bình yên."
+        : quote?.category === "weekend"
+          ? "Dành một nhịp thở chậm giữa ngày để lòng thêm bình yên."
+          : "Chúc bạn một ngày mới thật vững vàng và nhiều cảm hứng.";
     K.line(ctx, 86, HEIGHT - 118, WIDTH - 86, HEIGHT - 118, p.rule, 1);
-    K.text(ctx, "Chúc bạn một ngày cuối tuần thật nhẹ lòng và bình yên.", 86, HEIGHT - 78, {
+    K.text(ctx, closingLine, 86, HEIGHT - 78, {
         size: 20,
         family: "Lora Italic",
         color: p.muted,
