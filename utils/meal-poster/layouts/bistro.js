@@ -1,10 +1,12 @@
 /**
  * Bistro Editorial (864x1080): thực đơn nhà hàng, khung viền kép, tên món
  * Playfair căn giữa, combo nối bằng chữ "&" lớn màu nhấn.
+ * Tết: tranh sơn mài - nền then nâu đỏ, cành mai dát vàng, góc khung triện.
  * Christmas: nền đỏ rượu vang, "MENU DE NOËL", tầm gửi 2 góc, sao vàng, bông tuyết mờ.
  */
 const K = require("../kit");
 const X = require("../christmas");
+const T = require("../../tet/decor");
 
 const W = 864;
 const H = 1080;
@@ -16,6 +18,7 @@ const CONTENT_W = W - CONTENT_X * 2;
 const PALETTES = {
     default: { bg: "#162B24", ink: "#F5EFE6", accent: "#E0A43A", muted: "#C9C1B2", rule: "#8C7340", kicker: "MENU DU JOUR · VP ABC" },
     christmas: { bg: "#6E0F1D", ink: "#FFF4E2", accent: "#E9BE5A", muted: "#E7CFC6", rule: "#B88A3A", kicker: "MENU DE NOËL · VP ABC" },
+    tet: { tet: true, bg: "#3B0B0E", ink: "#FFF1D6", accent: "#EDB955", muted: "#E2BFA6", rule: "#A87732", kicker: "THỰC ĐƠN NGÀY XUÂN" },
 };
 
 const WEEKDAY_WORDS = ["Chủ Nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"];
@@ -76,11 +79,11 @@ function footer(ctx, view, p, christmas) {
         label = `BẾP GỢI Ý NGÀY MAI · ${f.label}`;
         value = f.empty ? f.text : f.dishes.join(" & ");
     } else if (f.kind === "weekend") {
-        label = christmas ? "LỜI CHÚC GIÁNG SINH" : "LỜI CHÚC CUỐI TUẦN";
-        value = christmas ? "Giáng sinh an lành, cuối tuần vui vẻ!" : f.text;
+        label = p.tet ? "LỜI CHÚC XUÂN" : christmas ? "LỜI CHÚC GIÁNG SINH" : "LỜI CHÚC CUỐI TUẦN";
+        value = p.tet ? view.tet.weekend : christmas ? "Giáng sinh an lành, cuối tuần vui vẻ!" : f.text;
     } else {
-        label = "BON APPÉTIT";
-        value = "Chúc ngon miệng!";
+        label = p.tet ? "LỜI CHÚC XUÂN" : "BON APPÉTIT";
+        value = p.tet ? view.tet.wish : "Chúc ngon miệng!";
     }
     const y = H - INNER - 150;
     K.line(ctx, CONTENT_X - 30, y, W - CONTENT_X + 30, y, p.rule, 1);
@@ -102,13 +105,37 @@ function christmasDecor(ctx, p) {
     }
 }
 
+function tetDecor(ctx) {
+    // Quầng sáng son giữa tranh rồi lên hoa dát vàng
+    const glow = ctx.createRadialGradient(W / 2, 480, 60, W / 2, 480, 700);
+    glow.addColorStop(0, "rgba(190,35,30,0.55)");
+    glow.addColorStop(1, "rgba(190,35,30,0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(0, 0, W, H);
+    ctx.save();
+    ctx.globalAlpha = 0.16;
+    T.drawCloud(ctx, 190, 640, 300, { color: "#EDB955" });
+    T.drawCloud(ctx, W - 170, 400, 260, { color: "#EDB955" });
+    ctx.restore();
+    const gold = { kind: "gold", bark: "#A87732" };
+    T.drawBranch(ctx, OUTER, OUTER + 6, 290, { ...gold, angle: 62, bend: 30, seed: "bistro-1", flower: 22 });
+    T.drawBranch(ctx, W - OUTER, OUTER + 6, 290, { ...gold, angle: 118, bend: -30, seed: "bistro-2", flower: 22 });
+    T.drawPetals(ctx, [60, 260, W - 120, 560], { kind: "gold", count: 22, seed: "bistro", alpha: 0.35 });
+}
+
 async function draw(ctx, view, { theme }) {
     const christmas = theme === "christmas";
-    const p = PALETTES[christmas ? "christmas" : "default"];
+    const p = PALETTES[theme] || PALETTES.default;
     ctx.fillStyle = p.bg;
     ctx.fillRect(0, 0, W, H);
     if (christmas) christmasDecor(ctx, p);
+    if (p.tet) tetDecor(ctx);
     frame(ctx, p);
+    if (p.tet) {
+        for (const [x, y, sx, sy] of [[INNER + 12, H - INNER - 12, 1, -1], [W - INNER - 12, H - INNER - 12, -1, -1]]) {
+            T.drawFretCorner(ctx, x, y, 44, { sx, sy, color: p.accent, lineWidth: 2 });
+        }
+    }
 
     const cx = W / 2;
     K.text(ctx, p.kicker, cx, 120, { size: 18, family: "BVP SemiBold", color: p.accent, align: "center", letterSpacing: 8 });
@@ -122,7 +149,7 @@ async function draw(ctx, view, { theme }) {
 
     dishBlock(ctx, view, p, 256, 706);
 
-    K.text(ctx, christmas ? "Món quà trưa dành cho" : "Dành riêng cho", cx, 752, { size: 20, family: "BVP Medium", color: p.muted, align: "center" });
+    K.text(ctx, p.tet ? `Xuân ${view.tet.yearName} · mời` : christmas ? "Món quà trưa dành cho" : "Dành riêng cho", cx, 752, { size: 20, family: "BVP Medium", color: p.muted, align: "center" });
     K.text(ctx, view.name, cx, 794, { size: 34, family: "PF BoldItalic", color: p.ink, align: "center", maxWidth: CONTENT_W });
 
     footer(ctx, view, p, christmas);

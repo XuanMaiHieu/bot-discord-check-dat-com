@@ -17,6 +17,7 @@ Bot gửi 1 câu trích dẫn truyền cảm hứng qua DM lúc **9:00 sáng m�
 
 - Mỗi sáng 9:00, bot vẽ **1 ảnh PNG poster khổ dọc mobile (1080×1350)** trong tiến trình con (`poster/worker.js` để OS thu hồi 100% RAM của `@napi-rs/canvas`), giữ sạch không ghi tên riêng người nhận để dễ lưu/share. Nếu vẽ lỗi sẽ tự fallback về thẻ chữ.
 - **6 layout xoay vòng tự động theo ngày:**
+  - Theme `tet` (bật bằng `/poster-theme`, dùng chung với poster báo cơm): hoa đào / mai, bánh chưng, quất, đếm ngược tới Tết, ngày âm lịch. Trang trí ở `poster/tet.js`; hình minh họa chỉ vẽ khi câu còn chừa chỗ. Xem thử: `/quote-test theme:Tết Nguyên Đán`.
   - Ngày làm việc: `editorial` (Trang sách cổ điển), `monolith` (Khắc kỷ đêm trầm), `gazette` (Nhật báo 09:00), `swiss` (Thẻ lưu trữ Swiss).
   - Ngày nghỉ cuối tuần: `postcard` (Bưu thiếp cuối tuần), `botanical` (Nắng sớm chữa lành).
 - **6 bảng màu Mood do AI chọn theo nội dung câu:** `sunrise`, `stoic`, `forest`, `ocean`, `coffee`, `terracotta` kèm `symbol` emoji Twemoji SVG.

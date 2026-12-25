@@ -14,6 +14,7 @@ const { WEEKDAY_LONG, WEEKDAY_SHORT, formatDayMonth, isWeekend } = require("../w
 const { isEmptyMeal } = require("../meal-sheet");
 const { formatDishText } = require("../dish-emoji");
 const { seededRandom, hashString } = require("./schedule");
+const { tetTexts } = require("../tet/lunar");
 
 const FONT_DIR = path.join(__dirname, "../../assets/fonts");
 for (const style of ["Black", "BlackItalic", "BoldItalic"]) {
@@ -296,6 +297,7 @@ function buildView({ dish, name, date, tomorrow = null, weekendGreeting = false 
         weekdayShort: WEEKDAY_SHORT[date.getDay()],
         dayMonth: formatDayMonth(date),
         isMakeup: isWeekend(date),
+        tet: tetTexts(date), // âm lịch + lời nhắn Tết theo ngày (theme "tet")
         footer,
     };
 }

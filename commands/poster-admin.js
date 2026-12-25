@@ -13,10 +13,10 @@ const { ADMIN_SHEET_NAME } = require("../config");
 
 const AUTO_LAYOUT = "auto";
 
-// /poster-theme (chỉ root): đổi theme / ép layout poster báo cơm, lưu vào .env
+// /poster-theme (chỉ root): đổi theme (poster báo cơm + quote) / ép layout báo cơm, lưu vào .env
 const posterThemeCommand = new SlashCommandBuilder()
     .setName("poster-theme")
-    .setDescription("[Admin] Đổi theme (vd Giáng sinh) / layout poster báo cơm 12h")
+    .setDescription("[Admin] Đổi theme poster báo cơm + quote (Giáng sinh, Tết) / ép layout báo cơm")
     .setDefaultMemberPermissions(PermissionFlagsBits.Administrator)
     .setContexts([InteractionContextType.Guild])
     .setIntegrationTypes([ApplicationIntegrationType.GuildInstall])
@@ -74,7 +74,7 @@ async function handlePosterThemeCommand(interaction) {
         }
     }
 
-    const prefix = Object.keys(updates).length > 0 ? "✅ Đã lưu. Áp dụng từ lần gửi báo cơm tiếp theo.\n\n" : "";
+    const prefix = Object.keys(updates).length > 0 ? "✅ Đã lưu. Áp dụng từ lần gửi báo cơm / quote tiếp theo.\n\n" : "";
     await interaction.reply({ content: prefix + describeState(ADMIN_SHEET_NAME), flags: MessageFlags.Ephemeral });
 }
 

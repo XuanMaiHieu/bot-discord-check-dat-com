@@ -4,6 +4,7 @@
 const path = require("path");
 const { fork } = require("child_process");
 const { ALL_LAYOUT_IDS, pickLayoutId } = require("./palettes");
+const { currentTheme, THEME_IDS } = require("../../../utils/meal-poster/schedule");
 
 const WORKER_PATH = path.join(__dirname, "worker.js");
 const RENDER_TIMEOUT_MS = 30 * 1000;
@@ -11,6 +12,12 @@ const RENDER_TIMEOUT_MS = 30 * 1000;
 function resolveLayoutId(job) {
     if (ALL_LAYOUT_IDS.includes(job?.layout)) return job.layout;
     return pickLayoutId(job?.date || new Date(), { isRestDay: Boolean(job?.isRestDay) });
+}
+
+// Quote dùng chung theme với poster báo cơm (/poster-theme). Chỉ "tet" có trang trí
+// riêng, các theme khác vẽ như bình thường.
+function resolveTheme(job) {
+    return THEME_IDS.includes(job?.theme) ? job.theme : currentTheme();
 }
 
 function renderQuotePosters(jobs) {
@@ -58,12 +65,13 @@ function renderQuotePosters(jobs) {
 
 async function renderQuotePoster(job) {
     const layoutId = resolveLayoutId(job);
-    const [png] = await renderQuotePosters([{ ...job, layout: layoutId }]);
+    const [png] = await renderQuotePosters([{ ...job, layout: layoutId, theme: resolveTheme(job) }]);
     return { png, layoutId };
 }
 
 module.exports = {
     resolveLayoutId,
+    resolveTheme,
     renderQuotePosters,
     renderQuotePoster,
 };

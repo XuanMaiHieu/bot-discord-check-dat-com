@@ -1,11 +1,13 @@
 /**
  * Polaroid Pinboard (1080x1080): nền chấm bi, mỗi món 1 tấm ảnh Polaroid xoay nhẹ
  * dán băng keo (món lẻ = 1 tấm lớn ở giữa), giấy nhớ vàng ghi món ngày mai.
+ * Tết: nền hồng đào phai, ảnh nền đỏ / mai, giấy nhớ thành bao lì xì, bánh chưng ở góc.
  * Christmas: nền đỏ có tuyết, băng keo sọc kẹo gậy, ảnh nền xanh thông / vàng,
  * thiệp kem viền đỏ thay giấy nhớ, hộp quà ở góc.
  */
 const K = require("../kit");
 const X = require("../christmas");
+const T = require("../../tet/decor");
 
 const W = 1080;
 const H = 1080;
@@ -34,6 +36,19 @@ const PALETTES = {
         ],
         tapes: null, // băng keo sọc đỏ trắng
         note: { bg: "#FFF6E5", label: X.XMAS.red, ink: "#2A2622" },
+    },
+    tet: {
+        tet: true,
+        bg: "#FBD5DC",
+        dot: "rgba(255,255,255,0.75)",
+        ink: "#7A1230",
+        muted: "#A8264F",
+        photos: [
+            { bg: "#C62022", ink: "#FFF1D0", flower: "mai" },
+            { bg: "#FCCB3A", ink: "#5A2C03", flower: "dao" },
+        ],
+        tapes: ["rgba(233,180,76,0.88)", "rgba(198,32,34,0.82)"],
+        note: { bg: T.TET.red, label: "#FFD98A", ink: "#FFF6E3" },
     },
 };
 
@@ -97,6 +112,15 @@ function drawPolaroid(ctx, dish, m, { cx, cy, w, photoH, angle, photo, tape, chr
                 area: [x + 30, y + 30, w - 60, photoH - 16],
             });
         }
+        if (photo.flower) {
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(x + 22, y + 22, w - 44, photoH);
+            ctx.clip();
+            T.drawBranch(ctx, x + w - 14, y + 20, w * 0.36, { angle: 150, bend: -30, kind: photo.flower, seed: `polaroid-${index}`, flower: 18 });
+            T.drawPetals(ctx, [x + 30, y + photoH * 0.5, w - 60, photoH * 0.5], { kind: photo.flower, count: 10, seed: `polaroid-${index}` });
+            ctx.restore();
+        }
         const iconSize = Math.min(photoH * 0.58, w * 0.5);
         K.drawIcon(ctx, dish, { x: -iconSize / 2, y: y + 22 + (photoH - iconSize) / 2, size: iconSize, color: photo.ink });
         K.drawLines(ctx, m.fit, 0, y + 22 + photoH + 22, { family: "PF BoldItalic", color: "#2A2622", align: "center", lineHeight: 1.1 });
@@ -113,13 +137,13 @@ function drawPolaroid(ctx, dish, m, { cx, cy, w, photoH, angle, photo, tape, chr
 function drawNote(ctx, view, p, christmas) {
     const f = view.footer;
     let label = "CHÚC BẠN";
-    let value = christmas ? "Giáng sinh an lành, ăn ngon nhé!" : "Ăn ngon, chiều làm tốt nhé!";
+    let value = p.tet ? view.tet.wish : christmas ? "Giáng sinh an lành, ăn ngon nhé!" : "Ăn ngon, chiều làm tốt nhé!";
     if (f.kind === "tomorrow") {
         label = `NGÀY MAI · ${f.label}`;
         value = f.text;
     } else if (f.kind === "weekend") {
-        label = "CUỐI TUẦN";
-        value = christmas ? "Giáng sinh an lành, cuối tuần vui vẻ nha!" : f.text;
+        label = p.tet ? "LỜI CHÚC XUÂN" : "CUỐI TUẦN";
+        value = p.tet ? view.tet.weekend : christmas ? "Giáng sinh an lành, cuối tuần vui vẻ nha!" : f.text;
     }
     const w = 380;
     const fit = K.fitText(ctx, value, { maxWidth: w - 56, maxLines: 3, maxSize: 30, minSize: 22, family: "PF BoldItalic" });
@@ -141,6 +165,10 @@ function drawNote(ctx, view, p, christmas) {
             ctx.lineWidth = 1.5;
             ctx.strokeRect(x + 16, y + 16, w - 32, h - 32);
         }
+        if (p.tet) {
+            K.strokeRoundRect(ctx, x + 10, y + 10, w - 20, h - 20, 4, T.TET.gold, 2);
+            T.drawSprig(ctx, x + w - 14, y + 10, 100, { kind: "mai", angle: 20 });
+        }
         K.text(ctx, label, x + 28, y + 26 + 10, { size: 16, family: "BVP Bold", color: p.note.label, letterSpacing: 3, maxWidth: w - 56 });
         K.drawLines(ctx, fit, x + 28, y + 26 + 20 + 12, { family: "PF BoldItalic", color: p.note.ink, lineHeight: 1.2 });
         if (christmas) X.drawHolly(ctx, x + w - 20, y + 14, 70, { angle: 15 });
@@ -149,7 +177,7 @@ function drawNote(ctx, view, p, christmas) {
 
 async function draw(ctx, view, { theme }) {
     const christmas = theme === "christmas";
-    const p = PALETTES[christmas ? "christmas" : "default"];
+    const p = PALETTES[theme] || PALETTES.default;
 
     ctx.fillStyle = p.bg;
     ctx.fillRect(0, 0, W, H);
@@ -159,13 +187,20 @@ async function draw(ctx, view, { theme }) {
     if (christmas) X.drawSnowfall(ctx, W, H, { count: 70, seed: "polaroid-bg", color: "rgba(255,255,255,0.45)", minR: 2, maxR: 6 });
 
     // Đầu trang
-    const to = christmas ? `GỬI ${view.name} · MERRY CHRISTMAS` : `GỬI ${view.name}`;
+    const to = p.tet ? `GỬI ${view.name} · XUÂN ${view.tet.yearName}` : christmas ? `GỬI ${view.name} · MERRY CHRISTMAS` : `GỬI ${view.name}`;
     K.text(ctx, to.toLocaleUpperCase("vi-VN"), 64, 72, { size: 20, family: "BVP Bold", color: p.muted, letterSpacing: 3, maxWidth: 940 });
-    const title = christmas
+    const title = p.tet
+        ? `Trưa ngày xuân · ${view.weekdayLong}, ${view.dayMonth}`
+        : christmas
         ? `Trưa Giáng sinh · ${view.weekdayLong}, ${view.dayMonth}`
         : `Trưa ${view.weekdayLong.toLocaleLowerCase("vi-VN")}, ${view.dayMonth}`;
     const titleFit = K.fitText(ctx, title, { maxWidth: 940, maxLines: 1, maxSize: 56, minSize: 36, family: "PF BlackItalic" });
     K.drawLines(ctx, titleFit, 64, 92, { family: "PF BlackItalic", color: p.ink });
+
+    if (p.tet) {
+        T.drawPetals(ctx, [0, 0, W, H], { count: 46, seed: "polaroid-bg", alpha: 0.9 });
+        T.drawBranch(ctx, W + 14, 4, 190, { angle: 150, bend: -30, seed: "polaroid-top", flower: 18 });
+    }
 
     const tapes = p.tapes || [null, null];
     if (view.dishes.length === 1) {
@@ -209,6 +244,9 @@ async function draw(ctx, view, { theme }) {
     if (christmas) {
         X.drawGift(ctx, 70, H - 150, 110, 90, { box: X.XMAS.green, ribbon: X.XMAS.gold });
         X.drawGift(ctx, 196, H - 120, 80, 60, { box: "#FFF6E5", ribbon: X.XMAS.red });
+    } else if (p.tet) {
+        T.drawLiXi(ctx, 226, H - 112, 130, { angle: 12 });
+        T.drawBanhChung(ctx, 128, H - 100, 124, { angle: -7 });
     } else {
         K.text(ctx, "Ăn ngon nhé!", 70, H - 80, { size: 22, family: "PF BoldItalic", color: p.muted });
     }

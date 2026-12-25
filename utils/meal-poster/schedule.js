@@ -4,7 +4,7 @@
  * mà không phải nạp @napi-rs/canvas.
  *
  * Cấu hình qua .env (đọc lúc vẽ nên đổi được khi bot đang chạy, xem /poster-theme):
- *   MEAL_POSTER_THEME  = default | christmas   (mặc định default)
+ *   MEAL_POSTER_THEME  = default | christmas | tet   (mặc định default, dùng chung cho poster quote)
  *   MEAL_POSTER_LAYOUT = <id layout>           (bỏ trống = tự chọn theo ngày)
  */
 
@@ -23,12 +23,17 @@ const LAYOUTS = [
     { id: "transit", title: "Tuyến tàu cơm trưa" },
     { id: "chalk", title: "Bảng phấn" },
     { id: "polaroid", title: "Polaroid" },
+    { id: "lichbloc", title: "Lịch bloc" },
+    { id: "lixi", title: "Bao lì xì / Phong thư" },
+    { id: "caudoi", title: "Câu đối / Liễn treo" },
+    { id: "mamcom", title: "Mâm cơm Việt" },
 ];
 const LAYOUT_IDS = LAYOUTS.map((layout) => layout.id);
 
 const THEMES = [
     { id: "default", title: "Mặc định" },
     { id: "christmas", title: "Giáng sinh" },
+    { id: "tet", title: "Tết Nguyên Đán" },
 ];
 const THEME_IDS = THEMES.map((theme) => theme.id);
 
@@ -80,11 +85,11 @@ function shuffledIds(seed) {
 // Tuần tính từ thứ 2. 1/1/1970 là thứ 5 nên lệch 3 ngày
 const weekNumber = (day) => Math.floor((day + 3) / 7);
 
-// Thứ tự layout cả tuần (T2..CN) của 1 người, lấy từ 1 hoán vị 12 layout:
+// Thứ tự layout cả tuần (T2..CN) của 1 người, lấy từ 1 hoán vị các layout:
 // - T6, T7 luôn là 2 layout cuối hoán vị (không phụ thuộc tuần trước)
 // - T2, T3 là 2 layout đầu hoán vị KHÔNG trùng T6, T7 tuần trước
 // - các ngày còn lại lấy tiếp từ phần chưa dùng
-// 12 layout > 7 ngày nên trong tuần không bao giờ trùng
+// Có hơn 7 layout nên trong tuần không bao giờ trùng
 function weekOrder(person, week) {
     const ids = shuffledIds(`meal-layout-${person}-${week}`);
     const lastWeekEnd = shuffledIds(`meal-layout-${person}-${week - 1}`).slice(-2);

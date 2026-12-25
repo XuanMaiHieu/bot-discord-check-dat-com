@@ -1,6 +1,6 @@
 /**
  * Poster báo cơm 12h. Có nhiều layout (xem schedule.js), mỗi người mỗi ngày
- * 1 layout riêng (trong tuần không trùng), và 2 theme: "default" / "christmas".
+ * 1 layout riêng (trong tuần không trùng), và 3 theme: "default" / "christmas" / "tet".
  *
  * Mỗi layout (utils/meal-poster/layouts/<id>.js) export:
  *   { id, title, width, height, draw(ctx, view, { theme }) }

@@ -1,10 +1,12 @@
 /**
  * Meal Pass (1200x675): vé máy bay "SÁNG → TRƯA", thân vé ghi món, cuống vé in ngày.
  * Combo = 2 dòng "SUẤT 1 / SUẤT 2"; món lẻ = 1 dòng lớn.
+ * Tết: "chuyến xe xuân" về quê (sau Tết: chuyến xe khai xuân), nền hồng đào, cuống đỏ in trống đồng.
  * Christmas: "chuyến bay Bắc Cực", nền đỏ đô có tuyết, cuống vé xanh thông.
  */
 const K = require("../kit");
 const X = require("../christmas");
+const T = require("../../tet/decor");
 
 const W = 1200;
 const H = 675;
@@ -50,6 +52,19 @@ const PALETTES = {
         to: "BẮC CỰC",
         badge: "HO HO HO",
     },
+    tet: {
+        tet: true,
+        bg: "#F7AEBE",
+        body: "#FFF9EE",
+        ink: T.TET.ink,
+        muted: "#80604F",
+        accent: T.TET.red,
+        iconBg: "#FFE9C2",
+        stub: "#B81D24",
+        stubInk: "#FFF1D0",
+        rule: "#F0D9BE",
+        perforation: "#E3B79A",
+    },
 };
 
 // Máy bay giấy (hình trong khung 24x24), (x, y) = tâm
@@ -69,6 +84,13 @@ function drawPlane(ctx, x, y, size, color, bg) {
     ctx.lineJoin = "round";
     ctx.stroke();
     ctx.restore();
+}
+
+// Trước Tết là chuyến về quê, sau Tết là chuyến khai xuân
+function tetTrip({ before }) {
+    return before
+        ? { airline: "CHUYẾN XE XUÂN · VÉ VỀ TẾT", from: "VP ABC", to: "QUÊ NHÀ", badge: "VỀ ĂN TẾT" }
+        : { airline: "CHUYẾN XE KHAI XUÂN", from: "QUÊ NHÀ", to: "VP ABC", badge: "KHAI XUÂN" };
 }
 
 function flightCode(view) {
@@ -124,14 +146,14 @@ function drawBody(ctx, view, p, christmas) {
     K.drawLines(ctx, nameFit, BODY_X, footY + 46, { family: "BVP Bold", color: p.ink, lineHeight: 1.15 });
 
     const f = view.footer;
-    let label = christmas ? "LỜI CHÚC" : "LỜI NHẮN";
-    let value = christmas ? "Giáng sinh an lành, ăn ngon nhé!" : "Chúc bạn bữa trưa ngon miệng!";
+    let label = p.tet || christmas ? "LỜI CHÚC" : "LỜI NHẮN";
+    let value = p.tet ? view.tet.wish : christmas ? "Giáng sinh an lành, ăn ngon nhé!" : "Chúc bạn bữa trưa ngon miệng!";
     if (f.kind === "tomorrow") {
         label = `CHUYẾN MAI · ${f.label}`;
         value = f.text;
     } else if (f.kind === "weekend") {
-        label = "CUỐI TUẦN";
-        value = christmas ? "Giáng sinh an lành, cuối tuần vui vẻ!" : f.text;
+        label = p.tet ? "LỜI CHÚC XUÂN" : "CUỐI TUẦN";
+        value = p.tet ? view.tet.weekend : christmas ? "Giáng sinh an lành, cuối tuần vui vẻ!" : f.text;
     }
     K.text(ctx, label, colX, footY + 30, { size: 14, family: "BVP SemiBold", color: p.muted, letterSpacing: 2 });
     const valueFit = K.fitText(ctx, value, { maxWidth: BODY_R - colX, maxLines: 2, maxSize: 24, minSize: 16, family: "BVP Bold" });
@@ -152,6 +174,16 @@ function drawStub(ctx, view, p, christmas) {
         ctx.restore();
     }
     const cx = STUB_X + STUB_W / 2;
+    if (p.tet) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(STUB_X, TY, STUB_W, TH);
+        ctx.clip();
+        T.drawBronzeDrum(ctx, cx, TY + 190, 205, { color: "#FFC766", alpha: 0.24 });
+        ctx.restore();
+        T.drawSprig(ctx, STUB_X + STUB_W - 20, TY + 24, 130, { kind: "mai", angle: 30 });
+        T.drawSprig(ctx, STUB_X + 26, TY + TH - 130, 90, { kind: "mai", angle: -40 });
+    }
     K.text(ctx, view.weekdayLong.toLocaleUpperCase("vi-VN"), cx, TY + 60, { size: 22, family: "BVP Bold", color: p.stubInk, align: "center", letterSpacing: 4 });
     const [day, month] = view.dayMonth.split("/");
     K.text(ctx, day, cx, TY + 190, { size: 110, family: "BVP ExtraBold", color: p.stubInk, align: "center" });
@@ -162,18 +194,20 @@ function drawStub(ctx, view, p, christmas) {
     K.fillRoundRect(ctx, cx - bw / 2, TY + 345, bw, 46, 12, "#FFFFFF");
     K.text(ctx, badge, cx, TY + 369, { size: 20, family: "BVP ExtraBold", color: christmas ? X.XMAS.red : p.stub, align: "center" });
 
-    K.drawBarcode(ctx, cx - 100, TY + TH - 100, 200, 48, "#FFFFFF", `pass-${view.dayMonth}`);
+    K.drawBarcode(ctx, cx - 100, TY + TH - 100, 200, 48, p.stubInk, `pass-${view.dayMonth}`);
     if (christmas) X.drawHolly(ctx, STUB_X + STUB_W - 40, TY + 40, 70, { angle: 25 });
 }
 
 async function draw(ctx, view, { theme }) {
     const christmas = theme === "christmas";
-    const p = PALETTES[christmas ? "christmas" : "default"];
+    const p = theme === "tet" ? { ...PALETTES.tet, ...tetTrip(view.tet) } : PALETTES[theme] || PALETTES.default;
     ctx.fillStyle = p.bg;
     ctx.fillRect(0, 0, W, H);
     if (christmas) {
         X.drawSnowfall(ctx, W, H, { count: 70, seed: "pass-bg", color: "rgba(255,255,255,0.4)", minR: 2, maxR: 5 });
     }
+
+    if (p.tet) T.drawPetals(ctx, [0, 0, W, H], { count: 70, seed: "pass", alpha: 1, max: 18 });
 
     // Thân vé có bóng
     K.withShadow(ctx, { color: "rgba(15,23,42,0.22)", blur: 40, y: 18 }, () => {
@@ -190,6 +224,10 @@ async function draw(ctx, view, { theme }) {
     K.fillCircle(ctx, STUB_X, TY + TH, 18, p.bg);
 
     drawBody(ctx, view, p, christmas);
+    if (p.tet) {
+        T.drawSprig(ctx, TX + 10, TY + TH - 4, 84, { angle: 200 });
+        T.drawSprig(ctx, TX + 14, TY + 12, 110, { angle: -30 });
+    }
 }
 
 module.exports = { id: "pass", title: "Meal Pass", width: W, height: H, draw };

@@ -1,10 +1,12 @@
 /**
  * Hóa đơn bếp (864x1080): tờ bill giấy nhiệt răng cưa trên nền tối, mỗi món
  * là 1 dòng hàng đánh số, dấu mộc "ĐÃ LÊN MÂM", mã vạch, ô "dự kiến ngày mai".
+ * Tết: nền vàng mai, cành đào hai góc, dấu mộc đỏ, dây pháo treo cạnh bill.
  * Christmas: nền xanh thông có tuyết, bill "BẾP NOEL", dấu mộc đỏ MERRY CHRISTMAS, tầm gửi.
  */
 const K = require("../kit");
 const X = require("../christmas");
+const T = require("../../tet/decor");
 
 const W = 864;
 const H = 1080;
@@ -39,6 +41,20 @@ const PALETTES = {
         boxInk: "#FFFFFF",
         stamp: X.XMAS.red,
         barcode: "#14532D",
+    },
+    tet: {
+        tet: true,
+        bg: "#F5B326",
+        paper: "#FFF8EA",
+        ink: T.TET.ink,
+        muted: "#7A5240",
+        rule: "#DDA98A",
+        number: T.TET.red,
+        boxBg: T.TET.red,
+        boxLabel: "#FFDDB0",
+        boxInk: "#FFF6E3",
+        stamp: T.TET.red,
+        barcode: T.TET.redDark,
     },
 };
 
@@ -83,7 +99,7 @@ function body(ctx, view, p, christmas, paint) {
     const draw = (fn) => paint && fn();
 
     // Đầu bill
-    const title = christmas ? "*** BẾP NOEL VP ABC ***" : "*** BẾP VP ABC ***";
+    const title = p.tet ? "*** BẾP XUÂN VP ABC ***" : christmas ? "*** BẾP NOEL VP ABC ***" : "*** BẾP VP ABC ***";
     draw(() => K.text(ctx, title, PAPER_W / 2, y + 16, { size: 28, family: "JBM ExtraBold", color: p.ink, align: "center", letterSpacing: 2 }));
     y += 48;
     const [dd, mm] = view.dayMonth.split("/");
@@ -105,16 +121,16 @@ function body(ctx, view, p, christmas, paint) {
     // Các món: số thứ tự - tên món - icon
     const single = view.dishes.length === 1;
     const iconSize = single ? 80 : 64;
-    const numW = 50;
+    const numW = single ? 0 : 50;
     const nameW = INNER - numW - iconSize - 16;
     view.dishes.forEach((dish, i) => {
         const fit = K.fitText(ctx, dish, { maxWidth: nameW, maxLines: 2, maxSize: single ? 56 : 44, minSize: 28, family: "BVP ExtraBold" });
         const textH = K.blockHeight(fit, 1.08);
         const rowH = Math.max(textH, iconSize);
         draw(() => {
-            K.text(ctx, `0${i + 1}`, PAD_X, y + rowH / 2, { size: 26, family: "JBM ExtraBold", color: p.number });
+            if (!single) K.text(ctx, `0${i + 1}`, PAD_X, y + rowH / 2, { size: 26, family: "JBM ExtraBold", color: p.number });
             K.drawLines(ctx, fit, PAD_X + numW, y + (rowH - textH) / 2, { family: "BVP ExtraBold", color: p.ink, lineHeight: 1.08 });
-            K.drawIcon(ctx, dish, { x: PAD_X + INNER - iconSize, y: y + (rowH - iconSize) / 2, size: iconSize, color: christmas ? (i === 0 ? X.XMAS.green : X.XMAS.redDark) : p.ink });
+            K.drawIcon(ctx, dish, { x: PAD_X + INNER - iconSize, y: y + (rowH - iconSize) / 2, size: iconSize, color: p.tet ? [T.TET.red, "#B86A00"][i] : christmas ? (i === 0 ? X.XMAS.green : X.XMAS.redDark) : p.ink });
         });
         y += rowH + 20;
     });
@@ -125,9 +141,9 @@ function body(ctx, view, p, christmas, paint) {
     // Tổng kết
     draw(() => row(ctx, "SỐ LƯỢNG", single ? "1 MÓN · 1 SUẤT" : "2 MÓN · 1 SUẤT", y, p));
     y += 34;
-    draw(() => row(ctx, "LỜI NHẮN", NOTES[christmas ? "christmas" : "default"][view.weekday], y, p));
+    draw(() => row(ctx, "LỜI NHẮN", p.tet ? view.tet.short.toLocaleUpperCase("vi-VN") : NOTES[christmas ? "christmas" : "default"][view.weekday], y, p));
     y += 40;
-    draw(() => row(ctx, "THÀNH TIỀN", christmas ? "MỘT MÙA ẤM NO" : "MỘT BỤNG NO", y, p, { size: 24, family: "JBM ExtraBold" }));
+    draw(() => row(ctx, "THÀNH TIỀN", p.tet ? "CẢ NĂM NO ĐỦ" : christmas ? "MỘT MÙA ẤM NO" : "MỘT BỤNG NO", y, p, { size: 24, family: "JBM ExtraBold" }));
     y += 30;
     draw(() => dashed(ctx, y, p));
     y += 22;
@@ -135,8 +151,8 @@ function body(ctx, view, p, christmas, paint) {
     // Ô dự kiến ngày mai / lời chúc cuối tuần
     const f = view.footer;
     if (f.kind !== "none") {
-        const label = f.kind === "tomorrow" ? `DỰ KIẾN NGÀY MAI · ${f.label}` : christmas ? "CHÚC CUỐI TUẦN AN LÀNH" : "HẸN GẶP LẠI THỨ 2";
-        const value = f.kind === "tomorrow" ? f.text : f.text;
+        const label = f.kind === "tomorrow" ? `DỰ KIẾN NGÀY MAI · ${f.label}` : p.tet ? "LỜI CHÚC XUÂN" : christmas ? "CHÚC CUỐI TUẦN AN LÀNH" : "HẸN GẶP LẠI THỨ 2";
+        const value = p.tet && f.kind === "weekend" ? view.tet.weekend : f.text;
         const fit = K.fitText(ctx, value, { maxWidth: INNER - 40, maxLines: 2, maxSize: 26, minSize: 20, family: "BVP Bold" });
         const boxH = 16 + 22 + 8 + K.blockHeight(fit, 1.15) + 18;
         draw(() => {
@@ -150,7 +166,7 @@ function body(ctx, view, p, christmas, paint) {
 
     draw(() => K.drawBarcode(ctx, PAD_X, y, INNER, 56, p.barcode, `receipt-${view.dayMonth}`));
     y += 56 + 30;
-    const thanks = christmas ? "Merry Christmas — ngon miệng nhé!" : "Cảm ơn quý khách — ngon miệng nhé!";
+    const thanks = p.tet ? `Xuân ${view.tet.yearName} — ngon miệng nhé!` : christmas ? "Merry Christmas — ngon miệng nhé!" : "Cảm ơn quý khách — ngon miệng nhé!";
     draw(() => K.text(ctx, thanks, PAPER_W / 2, y, { size: 18, family: "JBM Medium", color: p.muted, align: "center" }));
     y += 34;
     return y;
@@ -176,12 +192,18 @@ function stamp(ctx, label, x, y, angle, color, paper) {
 
 async function draw(ctx, view, { theme }) {
     const christmas = theme === "christmas";
-    const p = PALETTES[christmas ? "christmas" : "default"];
+    const p = PALETTES[theme] || PALETTES.default;
     ctx.fillStyle = p.bg;
     ctx.fillRect(0, 0, W, H);
     if (christmas) {
         X.drawSnowfall(ctx, W, H, { count: 90, seed: "receipt", color: "rgba(255,255,255,0.55)" });
         X.drawSnowflakes(ctx, W, H, { count: 6, seed: "receipt-f", color: "rgba(255,255,255,0.22)", minSize: 30, maxSize: 70 });
+    }
+
+    if (p.tet) {
+        T.drawBranch(ctx, -10, 40, 330, { angle: 25, bend: 40, seed: "receipt-1", flower: 26 });
+        T.drawBranch(ctx, W + 10, H - 30, 330, { angle: 205, bend: 40, seed: "receipt-2", flower: 26 });
+        T.drawPetals(ctx, [0, 0, W, H], { count: 40, seed: "receipt", alpha: 0.9 });
     }
 
     const bodyH = body(ctx, view, p, christmas, false);
@@ -203,6 +225,9 @@ async function draw(ctx, view, { theme }) {
         if (christmas) {
             X.drawHolly(ctx, 40, TEETH + 10, 70, { angle: -25 });
             stamp(ctx, "MERRY XMAS", PAPER_W - 60, -8, -10, p.stamp, p.paper);
+        } else if (p.tet) {
+            stamp(ctx, view.tet.before ? "SẮM TẾT" : "KHAI XUÂN", PAPER_W - 60, -8, -10, p.stamp, p.paper);
+            T.drawFirecrackers(ctx, PAPER_W + 48, 220, { n: 9, size: 40 });
         } else {
             stamp(ctx, "ĐÃ LÊN MÂM", PAPER_W - 60, -8, -10, p.stamp, p.paper);
         }

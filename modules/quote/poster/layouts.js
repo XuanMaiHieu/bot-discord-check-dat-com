@@ -1,19 +1,23 @@
 /**
  * 6 layout vẽ Quote Poster (4 ngày làm việc + 2 ngày nghỉ cuối tuần).
  * Kích thước khổ dọc Mobile (4:5): 1080 x 1350.
+ * Theme "tet": job.tet có dữ liệu (xem utils/tet/lunar.js), trang trí nằm ở ./tet.js.
  */
 const K = require("./kit");
 const { WIDTH, HEIGHT, getPalette } = require("./palettes");
+const { tetTexts } = require("../../../utils/tet/lunar");
+const { DECOR, drawTetStampArt, drawBlossom } = require("./tet");
 
 const WEEKDAY_LONG = ["Chủ Nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"];
 const WEEKDAY_UPPER = ["CHỦ NHẬT", "THỨ HAI", "THỨ BA", "THỨ TƯ", "THỨ NĂM", "THỨ SÁU", "THỨ BẢY"];
 
-function formatDateUpper(date) {
+function formatDateUpper(date, tet = null) {
     const d = new Date(date);
     const dd = String(d.getDate()).padStart(2, "0");
     const mm = String(d.getMonth() + 1).padStart(2, "0");
     const yyyy = d.getFullYear();
-    return `${WEEKDAY_UPPER[d.getDay()]} · ${dd}/${mm}/${yyyy}`;
+    const lunar = tet ? ` · ${tet.lunarText.toLocaleUpperCase("vi-VN")}` : "";
+    return `${WEEKDAY_UPPER[d.getDay()]} · ${dd}/${mm}/${yyyy}${lunar}`;
 }
 
 function formatDayMonth(date) {
@@ -21,7 +25,8 @@ function formatDayMonth(date) {
     return `${String(d.getDate()).padStart(2, "0")}/${String(d.getMonth() + 1).padStart(2, "0")}`;
 }
 
-function badgeLabel({ isRestDay, isMakeup }) {
+function badgeLabel({ isRestDay, isMakeup, tet = null }) {
+    if (tet && !isMakeup) return tet.short.toLocaleUpperCase("vi-VN");
     if (isRestDay) return "NGÀY NGHỈ CUỐI TUẦN";
     if (isMakeup) return "NGÀY LÀM BÙ";
     return "09:00 · KHỞI ĐẦU NGÀY MỚI";
@@ -43,7 +48,7 @@ async function drawSymbol(ctx, symbol, cx, cy, size, fallbackColor) {
 // ---------------------------------------------------------------------------
 // 1. Editorial (Trang sách cổ điển): giấy kem hạt mịn, khung đôi, chữ căn giữa
 // ---------------------------------------------------------------------------
-async function drawEditorial(ctx, { quote, date, isRestDay, isMakeup }, p) {
+async function drawEditorial(ctx, { quote, date, isRestDay, isMakeup, tet }, p) {
     ctx.fillStyle = p.paper;
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
     K.drawPaperGrain(ctx, WIDTH, HEIGHT, `ed-${quote.id || "q"}`, 0.035);
@@ -54,16 +59,17 @@ async function drawEditorial(ctx, { quote, date, isRestDay, isMakeup }, p) {
     ctx.strokeStyle = p.rule;
     ctx.lineWidth = 1;
     ctx.strokeRect(52, 52, WIDTH - 104, HEIGHT - 104);
+    if (tet) DECOR.editorial.back(ctx);
 
     const cx = WIDTH / 2;
-    K.text(ctx, badgeLabel({ isRestDay, isMakeup }), cx, 116, {
+    K.text(ctx, badgeLabel({ isRestDay, isMakeup, tet }), cx, 116, {
         size: 17,
         family: "BVP Bold",
         color: p.accent,
         align: "center",
         letterSpacing: 5,
     });
-    K.text(ctx, formatDateUpper(date), cx, 154, {
+    K.text(ctx, formatDateUpper(date, tet), cx, 154, {
         size: 18,
         family: "BVP SemiBold",
         color: p.muted,
@@ -71,6 +77,7 @@ async function drawEditorial(ctx, { quote, date, isRestDay, isMakeup }, p) {
         letterSpacing: 3,
     });
     K.drawOrnamentDiamond(ctx, cx, 198, p.accent, 140);
+    if (tet) drawBlossom(ctx, cx, 198, 15, { kind: "mai" });
 
     // Dấu ngoặc kép trang trí lớn mờ phía sau
     ctx.save();
@@ -102,6 +109,7 @@ async function drawEditorial(ctx, { quote, date, isRestDay, isMakeup }, p) {
         noteColor: p.muted,
     });
 
+    if (tet) DECOR.editorial.front(ctx, tet, { textBottom: startY + fitted.totalH, bottom });
     K.line(ctx, 140, HEIGHT - 128, WIDTH - 140, HEIGHT - 128, p.rule, 1);
     await drawSymbol(ctx, quote.symbol, cx, HEIGHT - 86, 38, p.accent);
 }
@@ -109,7 +117,7 @@ async function drawEditorial(ctx, { quote, date, isRestDay, isMakeup }, p) {
 // ---------------------------------------------------------------------------
 // 2. Monolith (Khắc kỷ đêm trầm): nền tối sang trọng, quầng sáng nhẹ, mạ vàng
 // ---------------------------------------------------------------------------
-async function drawMonolith(ctx, { quote, date, isRestDay, isMakeup }, p) {
+async function drawMonolith(ctx, { quote, date, isRestDay, isMakeup, tet }, p) {
     ctx.fillStyle = p.darkBg;
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
 
@@ -122,16 +130,17 @@ async function drawMonolith(ctx, { quote, date, isRestDay, isMakeup }, p) {
     ctx.strokeStyle = p.goldRule;
     ctx.lineWidth = 1.5;
     ctx.strokeRect(40, 40, WIDTH - 80, HEIGHT - 80);
+    if (tet) DECOR.monolith.back(ctx);
 
     const padX = 96;
     await drawSymbol(ctx, quote.symbol, padX + 22, 126, 42, p.gold);
-    K.text(ctx, formatDateUpper(date), padX + 62, 116, {
+    K.text(ctx, formatDateUpper(date, tet), padX + 62, 116, {
         size: 17,
         family: "JBM Bold",
         color: p.gold,
         letterSpacing: 3,
     });
-    K.text(ctx, badgeLabel({ isRestDay, isMakeup }), padX + 62, 146, {
+    K.text(ctx, badgeLabel({ isRestDay, isMakeup, tet }), padX + 62, 146, {
         size: 15,
         family: "BVP SemiBold",
         color: p.darkMuted,
@@ -168,8 +177,9 @@ async function drawMonolith(ctx, { quote, date, isRestDay, isMakeup }, p) {
         noteColor: p.darkMuted,
     });
 
+    if (tet) DECOR.monolith.front(ctx, tet, { textBottom: startY + fitted.totalH, bottom });
     K.line(ctx, padX, HEIGHT - 128, WIDTH - padX, HEIGHT - 128, p.goldRule, 1);
-    K.text(ctx, "MORNING REFLECTION", padX, HEIGHT - 88, {
+    K.text(ctx, tet ? `XUÂN ${tet.yearUpper}` : "MORNING REFLECTION", padX, HEIGHT - 88, {
         size: 14,
         family: "JBM Medium",
         color: p.darkMuted,
@@ -187,7 +197,7 @@ async function drawMonolith(ctx, { quote, date, isRestDay, isMakeup }, p) {
 // ---------------------------------------------------------------------------
 // 3. Gazette (Nhật báo 09:00): phong cách tạp chí, măng-sét đôi, mã vạch
 // ---------------------------------------------------------------------------
-async function drawGazette(ctx, { quote, date, isRestDay, isMakeup }, p) {
+async function drawGazette(ctx, { quote, date, isRestDay, isMakeup, tet }, p) {
     ctx.fillStyle = p.paper;
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
     K.drawPaperGrain(ctx, WIDTH, HEIGHT, `gz-${quote.id || "q"}`, 0.03);
@@ -197,12 +207,13 @@ async function drawGazette(ctx, { quote, date, isRestDay, isMakeup }, p) {
     ctx.fillRect(pad, 60, WIDTH - pad * 2, 5);
     ctx.fillRect(pad, 69, WIDTH - pad * 2, 1.5);
 
-    K.text(ctx, "ẤN BẢN BUỔI SÁNG", pad, 114, { size: 32, family: "BVP ExtraBold", color: p.ink, letterSpacing: 2 });
+    if (tet) DECOR.gazette.back(ctx);
+    K.text(ctx, tet ? "BÁO XUÂN BUỔI SÁNG" : "ẤN BẢN BUỔI SÁNG", pad, 114, { size: 32, family: "BVP ExtraBold", color: p.ink, letterSpacing: 2 });
     K.text(ctx, "09:00", WIDTH - pad, 114, { size: 32, family: "JBM ExtraBold", color: p.accent, align: "right" });
 
     K.line(ctx, pad, 152, WIDTH - pad, 152, p.ink, 1.5);
-    K.text(ctx, formatDateUpper(date), pad, 180, { size: 16, family: "BVP Bold", color: p.muted, letterSpacing: 2 });
-    K.text(ctx, isMakeup ? "PHIÊN BẢN LÀM BÙ" : isRestDay ? "ẤN BẢN CUỐI TUẦN" : "CHUYÊN MỤC TRUYỀN CẢM HỨNG", WIDTH - pad, 180, {
+    K.text(ctx, formatDateUpper(date, tet), pad, 180, { size: 16, family: "BVP Bold", color: p.muted, letterSpacing: 2 });
+    K.text(ctx, isMakeup ? "PHIÊN BẢN LÀM BÙ" : tet ? `SỐ XUÂN ${tet.yearUpper}` : isRestDay ? "ẤN BẢN CUỐI TUẦN" : "CHUYÊN MỤC TRUYỀN CẢM HỨNG", WIDTH - pad, 180, {
         size: 16,
         family: "BVP Bold",
         color: p.accent,
@@ -234,6 +245,7 @@ async function drawGazette(ctx, { quote, date, isRestDay, isMakeup }, p) {
         noteColor: p.muted,
     });
 
+    if (tet) DECOR.gazette.front(ctx, tet, { textBottom: startY + fitted.totalH, bottom });
     K.line(ctx, pad, HEIGHT - 130, WIDTH - pad, HEIGHT - 130, p.ink, 2);
     K.drawBarcode(ctx, pad, HEIGHT - 104, 150, 34, p.ink, quote.id || "gazette");
     await drawSymbol(ctx, quote.symbol, WIDTH - pad - 20, HEIGHT - 86, 36, p.accent);
@@ -249,9 +261,11 @@ async function drawGazette(ctx, { quote, date, isRestDay, isMakeup }, p) {
 // ---------------------------------------------------------------------------
 // 4. Swiss (Thẻ lưu trữ hiện đại): nền xám/giấy nhẹ + thẻ trắng nổi có dải màu
 // ---------------------------------------------------------------------------
-async function drawSwiss(ctx, { quote, date, isRestDay, isMakeup }, p) {
+async function drawSwiss(ctx, { quote, date, isRestDay, isMakeup, tet }, p) {
     ctx.fillStyle = p.accentSoft;
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+    if (tet) DECOR.swiss.back(ctx);
 
     const cardX = 54;
     const cardY = 60;
@@ -270,14 +284,15 @@ async function drawSwiss(ctx, { quote, date, isRestDay, isMakeup }, p) {
     ctx.fillStyle = p.accent;
     ctx.fillRect(cardX, cardY, cardW, 124);
     ctx.restore();
+    if (tet) DECOR.swiss.band(ctx, [cardX, cardY, cardW, 124]);
 
-    K.text(ctx, formatDateUpper(date), cardX + 52, cardY + 46, {
+    K.text(ctx, formatDateUpper(date, tet), cardX + 52, cardY + 46, {
         size: 17,
         family: "JBM Bold",
         color: "#FFFFFF",
         letterSpacing: 2,
     });
-    K.text(ctx, badgeLabel({ isRestDay, isMakeup }), cardX + 52, cardY + 80, {
+    K.text(ctx, badgeLabel({ isRestDay, isMakeup, tet }), cardX + 52, cardY + 80, {
         size: 16,
         family: "BVP SemiBold",
         color: "rgba(255,255,255,0.88)",
@@ -309,6 +324,7 @@ async function drawSwiss(ctx, { quote, date, isRestDay, isMakeup }, p) {
         noteColor: p.muted,
     });
 
+    if (tet) DECOR.swiss.front(ctx, tet, { textBottom: startY + fitted.totalH, bottom });
     K.line(ctx, pad, cardY + cardH - 86, cardX + cardW - 56, cardY + cardH - 86, p.rule, 1.5);
     K.text(ctx, `MOOD · ${String(quote.mood || "sunrise").toUpperCase()}`, pad, cardY + cardH - 46, {
         size: 14,
@@ -316,7 +332,7 @@ async function drawSwiss(ctx, { quote, date, isRestDay, isMakeup }, p) {
         color: p.muted,
         letterSpacing: 2,
     });
-    K.text(ctx, "DAILY QUOTE", cardX + cardW - 56, cardY + cardH - 46, {
+    K.text(ctx, tet ? `XUÂN ${tet.yearUpper}` : "DAILY QUOTE", cardX + cardW - 56, cardY + cardH - 46, {
         size: 14,
         family: "JBM Bold",
         color: p.accent,
@@ -328,7 +344,7 @@ async function drawSwiss(ctx, { quote, date, isRestDay, isMakeup }, p) {
 // ---------------------------------------------------------------------------
 // 5. Postcard (Bưu thiếp cuối tuần): giấy ấm, tem răng cưa + dấu bưu điện tròn
 // ---------------------------------------------------------------------------
-async function drawPerforatedStamp(ctx, x, y, w, h, p, symbol) {
+async function drawPerforatedStamp(ctx, x, y, w, h, p, symbol, tet) {
     ctx.save();
     K.withShadow(ctx, { color: "rgba(40,30,20,0.18)", blur: 12, y: 5 }, () => {
         ctx.fillStyle = "#FFFFFF";
@@ -349,15 +365,19 @@ async function drawPerforatedStamp(ctx, x, y, w, h, p, symbol) {
             ctx.fill();
         }
     }
-    ctx.fillStyle = p.accentSoft;
-    ctx.fillRect(x + 12, y + 12, w - 24, h - 24);
-    await drawSymbol(ctx, symbol, x + w / 2, y + h / 2, 56, p.accent);
+    if (tet) {
+        drawTetStampArt(ctx, x + 12, y + 12, w - 24, h - 24, tet);
+    } else {
+        ctx.fillStyle = p.accentSoft;
+        ctx.fillRect(x + 12, y + 12, w - 24, h - 24);
+        await drawSymbol(ctx, symbol, x + w / 2, y + h / 2, 56, p.accent);
+    }
     ctx.restore();
 }
 
-function drawPostmark(ctx, cx, cy, date, p, { isRestDay = true, isMakeup = false } = {}) {
+function drawPostmark(ctx, cx, cy, date, p, { isRestDay = true, isMakeup = false, tet = null } = {}) {
     const d = new Date(date);
-    const stampText = isMakeup ? "LÀM BÙ" : isRestDay ? "CUỐI TUẦN" : "BUỔI SÁNG";
+    const stampText = isMakeup ? "LÀM BÙ" : tet ? "XUÂN" : isRestDay ? "CUỐI TUẦN" : "BUỔI SÁNG";
     ctx.save();
     ctx.strokeStyle = p.accent;
     ctx.globalAlpha = 0.65;
@@ -381,7 +401,7 @@ function drawPostmark(ctx, cx, cy, date, p, { isRestDay = true, isMakeup = false
     ctx.restore();
 }
 
-async function drawPostcard(ctx, { quote, date, isRestDay, isMakeup }, p) {
+async function drawPostcard(ctx, { quote, date, isRestDay, isMakeup, tet }, p) {
     ctx.fillStyle = p.paper;
     ctx.fillRect(0, 0, WIDTH, HEIGHT);
     K.drawPaperGrain(ctx, WIDTH, HEIGHT, `pc-${quote.id || "q"}`, 0.035);
@@ -389,11 +409,12 @@ async function drawPostcard(ctx, { quote, date, isRestDay, isMakeup }, p) {
     K.strokeRoundRect(ctx, 38, 38, WIDTH - 76, HEIGHT - 76, 18, p.rule, 2);
 
     // Tem & dấu bưu điện góc phải trên
-    await drawPerforatedStamp(ctx, WIDTH - 202, 74, 120, 140, p, quote.symbol);
-    drawPostmark(ctx, WIDTH - 252, 148, date, p, { isRestDay, isMakeup });
+    await drawPerforatedStamp(ctx, WIDTH - 202, 74, 120, 140, p, quote.symbol, tet);
+    drawPostmark(ctx, WIDTH - 252, 148, date, p, { isRestDay, isMakeup, tet });
+    if (tet) DECOR.postcard.back(ctx);
 
     const d = new Date(date);
-    const subtitle = isMakeup ? "BƯU THIẾP NGÀY LÀM BÙ" : isRestDay ? "BƯU THIẾP NGÀY NGHỈ" : "BƯU THIẾP BUỔI SÁNG";
+    const subtitle = isMakeup ? "BƯU THIẾP NGÀY LÀM BÙ" : tet ? `BƯU THIẾP XUÂN ${tet.yearUpper}` : isRestDay ? "BƯU THIẾP NGÀY NGHỈ" : "BƯU THIẾP BUỔI SÁNG";
     K.text(ctx, subtitle, 86, 112, {
         size: 17,
         family: "BVP Bold",
@@ -430,11 +451,14 @@ async function drawPostcard(ctx, { quote, date, isRestDay, isMakeup }, p) {
         noteColor: p.muted,
     });
 
-    const closingLine = isRestDay
+    const closingLine = tet
+        ? `${tet.short} Chúc bạn một mùa xuân thật an yên.`
+        : isRestDay
         ? "Chúc bạn một ngày cuối tuần thật nhẹ lòng và bình yên."
         : quote?.category === "weekend"
           ? "Dành một nhịp thở chậm giữa ngày để lòng thêm bình yên."
           : "Chúc bạn một ngày mới thật vững vàng và nhiều cảm hứng.";
+    if (tet) DECOR.postcard.front(ctx, tet, { textBottom: startY + fitted.totalH, bottom });
     K.line(ctx, 86, HEIGHT - 118, WIDTH - 86, HEIGHT - 118, p.rule, 1);
     K.text(ctx, closingLine, 86, HEIGHT - 78, {
         size: 20,
@@ -446,7 +470,7 @@ async function drawPostcard(ctx, { quote, date, isRestDay, isMakeup }, p) {
 // ---------------------------------------------------------------------------
 // 6. Botanical (Nắng sớm chữa lành): gradient pastel dịu, thẻ nổi thoáng rộng
 // ---------------------------------------------------------------------------
-async function drawBotanical(ctx, { quote, date, isRestDay, isMakeup }, p) {
+async function drawBotanical(ctx, { quote, date, isRestDay, isMakeup, tet }, p) {
     const grad = ctx.createLinearGradient(0, 0, WIDTH, HEIGHT);
     grad.addColorStop(0, p.pastelTop);
     grad.addColorStop(1, p.pastelBottom);
@@ -461,6 +485,8 @@ async function drawBotanical(ctx, { quote, date, isRestDay, isMakeup }, p) {
     ctx.arc(WIDTH * 0.88, HEIGHT * 0.85, 280, 0, Math.PI * 2);
     ctx.fill();
 
+    if (tet) DECOR.botanical.back(ctx);
+
     const cardX = 62;
     const cardY = 68;
     const cardW = WIDTH - cardX * 2;
@@ -472,14 +498,14 @@ async function drawBotanical(ctx, { quote, date, isRestDay, isMakeup }, p) {
 
     const cx = WIDTH / 2;
     await drawSymbol(ctx, quote.symbol, cx, cardY + 76, 50, p.accent);
-    K.text(ctx, isRestDay ? "SỐNG CHẬM CUỐI TUẦN" : badgeLabel({ isRestDay, isMakeup }), cx, cardY + 134, {
+    K.text(ctx, isRestDay && !tet ? "SỐNG CHẬM CUỐI TUẦN" : badgeLabel({ isRestDay, isMakeup, tet }), cx, cardY + 134, {
         size: 16,
         family: "BVP Bold",
         color: p.accent,
         align: "center",
         letterSpacing: 4,
     });
-    K.text(ctx, formatDateUpper(date), cx, cardY + 166, {
+    K.text(ctx, formatDateUpper(date, tet), cx, cardY + 166, {
         size: 16,
         family: "BVP Medium",
         color: p.muted,
@@ -511,6 +537,7 @@ async function drawBotanical(ctx, { quote, date, isRestDay, isMakeup }, p) {
     });
 
     K.drawOrnamentDiamond(ctx, cx, cardY + cardH - 60, p.rule, 110);
+    if (tet) DECOR.botanical.front(ctx, tet, { textBottom: startY + fitted.totalH, bottom });
 }
 
 const LAYOUT_DRAWERS = {
@@ -524,8 +551,8 @@ const LAYOUT_DRAWERS = {
 
 async function drawLayout(ctx, layoutId, job) {
     const drawer = LAYOUT_DRAWERS[layoutId] || LAYOUT_DRAWERS.editorial;
-    const palette = getPalette(job.quote?.mood);
-    await drawer(ctx, job, palette);
+    const tet = job.theme === "tet" ? tetTexts(new Date(job.date)) : null;
+    await drawer(ctx, { ...job, tet }, getPalette(job.quote?.mood, job.theme));
 }
 
 module.exports = { drawLayout };

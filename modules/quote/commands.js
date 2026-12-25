@@ -16,6 +16,7 @@ const store = require("./store");
 const { WORKDAY_QUOTES, WEEKEND_QUOTES } = require("./quotes");
 const { isAgyConfigured, getModel } = require("./agy-quote");
 const { ALL_LAYOUTS, layoutTitle } = require("./poster/palettes");
+const { THEMES } = require("../../utils/meal-poster/schedule");
 const { buildInviteCard } = require("./cards");
 const { settingsPayload } = require("./interactions");
 const { sendTestPreview } = require("./schedule");
@@ -65,6 +66,13 @@ const testCommand = rootCommand("quote-test", "[Root] Gửi thử quote vào DM 
             .setDescription("Xem thử 1 layout poster cụ thể (bỏ trống = tự xoay vòng theo ngày)")
             .setRequired(false)
             .addChoices(...ALL_LAYOUTS.map((l) => ({ name: l.title, value: l.id })))
+    )
+    .addStringOption((option) =>
+        option
+            .setName("theme")
+            .setDescription("Xem thử 1 theme (bỏ trống = theme đang bật)")
+            .setRequired(false)
+            .addChoices(...THEMES.map((t) => ({ name: t.title, value: t.id })))
     )
     .addStringOption((option) =>
         option
@@ -210,9 +218,10 @@ async function handleTest(interaction, ctx) {
 
     const kind = interaction.options.getString("loai");
     const layout = interaction.options.getString("layout");
+    const theme = interaction.options.getString("theme");
     const sourceMode = interaction.options.getString("nguon") || "ai";
 
-    const result = await sendTestPreview(ctx, interaction.user.id, kind, { layout, sourceMode });
+    const result = await sendTestPreview(ctx, interaction.user.id, kind, { layout, theme, sourceMode });
     if (!result.success) {
         await interaction.editReply(`❌ Không gửi được: ${result.error}`);
         return;

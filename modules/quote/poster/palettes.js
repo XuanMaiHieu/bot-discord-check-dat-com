@@ -132,8 +132,20 @@ const PALETTES = {
     },
 };
 
-function getPalette(mood) {
-    return PALETTES[mood] || PALETTES.sunrise;
+// Theme Tết: giữ sắc thái từng mood, chỉ đổi màu nhấn sang đỏ son / vàng mai / hồng đào / lá dong
+const TET_GOLD = { gold: "#F3C45E", goldRule: "#7A5528" };
+const TET_OVERRIDES = {
+    sunrise: { ...TET_GOLD, accent: "#C62022", accentSoft: "#FFDF94", rule: "#EBCB95", pastelTop: "#FFF0C9", pastelBottom: "#FFD3C2", darkBg: "#2B0D12" },
+    stoic: { ...TET_GOLD, accent: "#A3181C", accentSoft: "#F1DDBD", rule: "#DCC6A2", pastelTop: "#FBE6D2", pastelBottom: "#F3CFC0", darkBg: "#160F2C" },
+    forest: { ...TET_GOLD, accent: "#1E6F4E", accentSoft: "#FBD9DF", rule: "#D9CFA8", pastelTop: "#FDE3E6", pastelBottom: "#FFECC0", darkBg: "#0F261C" },
+    ocean: { ...TET_GOLD, paper: "#FFF7EC", card: "#FFFDF8", accent: "#B3222A", accentSoft: "#FBD0D9", rule: "#EBCFC0", pastelTop: "#FFE1E7", pastelBottom: "#FFE9B8", darkBg: "#101B38" },
+    coffee: { ...TET_GOLD, accent: "#A3301C", accentSoft: "#F6D9BC", rule: "#E0C3A2", pastelTop: "#FBE7CF", pastelBottom: "#F6CDBB", darkBg: "#2A120E" },
+    terracotta: { ...TET_GOLD, accent: "#B81D24", accentSoft: "#FBCFD8", rule: "#EDC2BC", pastelTop: "#FDDDE3", pastelBottom: "#FFE3AE", darkBg: "#300C14" },
+};
+
+function getPalette(mood, theme = "default") {
+    const key = PALETTES[mood] ? mood : "sunrise";
+    return theme === "tet" ? { ...PALETTES[key], ...TET_OVERRIDES[key] } : PALETTES[key];
 }
 
 function dayNumber(date) {

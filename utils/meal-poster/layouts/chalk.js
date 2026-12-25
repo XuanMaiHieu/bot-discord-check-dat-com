@@ -1,11 +1,13 @@
 /**
  * Bảng phấn quán quen (864x1080): khung gỗ kraft, bảng đen xanh, món viết phấn
  * có ô tick, nam châm là icon món hôm nay, ô nét đứt "Ngày mai" ở đáy.
+ * Tết: khung đỏ son, cành đào vắt mép khung, trống đồng phấn mờ, bánh chưng vẽ phấn.
  * Christmas: khung đỏ, dây đèn trên khung, bông tuyết phấn, nam châm quả châu,
  * cây thông phấn trong ô dưới, tiêu đề "THỰC ĐƠN GIÁNG SINH".
  */
 const K = require("../kit");
 const X = require("../christmas");
+const T = require("../../tet/decor");
 
 const W = 864;
 const H = 1080;
@@ -36,6 +38,18 @@ const PALETTES = {
         sub: "#C9D6CF",
         dash: "#7E968A",
         title: "THỰC ĐƠN GIÁNG SINH",
+    },
+    tet: {
+        tet: true,
+        frame: "#B81D24",
+        frameBorder: T.TET.gold,
+        board: "#1C3329",
+        chalk: "#FBF4E4",
+        accent: "#FFCB45",
+        accent2: "#FF9DB6",
+        sub: "#CFDCD0",
+        dash: "#8AA394",
+        title: "THỰC ĐƠN NGÀY XUÂN",
     },
 };
 
@@ -78,6 +92,16 @@ function chalkTree(ctx, x, y, h, color) {
     ctx.stroke();
     ctx.strokeRect(x - h * 0.06, y + h * 0.86, h * 0.12, h * 0.14);
     ctx.restore();
+}
+
+// Bánh chưng vẽ phấn (nét viền + lạt), (x, y) = góc trên trái, s = cạnh
+function chalkBanhChung(ctx, x, y, s, color, tie) {
+    K.strokeRoundRect(ctx, x, y, s, s, 8, color, 3);
+    for (const t of [0.34, 0.66]) {
+        K.line(ctx, x + s * t, y, x + s * t, y + s, tie, 4);
+        K.line(ctx, x, y + s * t, x + s, y + s * t, tie, 4);
+    }
+    for (const [a, b] of [[0.06, 0.22], [0.4, 0.56], [0.74, 0.9]]) K.line(ctx, x + s * a, y + s * 0.26, x + s * b, y + s * 0.08, color, 2);
 }
 
 // Nam châm: hình tròn màu + icon món. Christmas: quả châu có nắp
@@ -159,16 +183,16 @@ function drawBottomBox(ctx, view, p, christmas) {
 
     const f = view.footer;
     let label = "CHÚC NGON MIỆNG";
-    let value = christmas ? "Giáng sinh ấm áp, chiều làm tốt nhé!" : "Ăn ngon, chiều làm việc tốt nhé!";
+    let value = p.tet ? view.tet.wish : christmas ? "Giáng sinh ấm áp, chiều làm tốt nhé!" : "Ăn ngon, chiều làm việc tốt nhé!";
     if (f.kind === "tomorrow") {
         label = `NGÀY MAI · ${f.label}`;
         value = f.text;
     } else if (f.kind === "weekend") {
-        label = "CUỐI TUẦN";
-        value = christmas ? "Giáng sinh an lành, cuối tuần vui vẻ nha!" : f.text;
+        label = p.tet ? "LỜI CHÚC XUÂN" : "CUỐI TUẦN";
+        value = p.tet ? view.tet.weekend : christmas ? "Giáng sinh an lành, cuối tuần vui vẻ nha!" : f.text;
     }
 
-    const treeSpace = christmas ? 90 : 0;
+    const treeSpace = christmas ? 90 : p.tet ? 104 : 0;
     const innerW = boxW - 44 - treeSpace;
     K.text(ctx, label, boxX + 22, boxY + 34, { size: 16, family: "BVP Bold", color: p.sub, letterSpacing: 3 });
     const fit = K.fitText(ctx, value, { maxWidth: innerW, maxLines: 2, maxSize: 28, minSize: 20, family: "BVP ExtraBold" });
@@ -180,6 +204,7 @@ function drawBottomBox(ctx, view, p, christmas) {
         lineHeight: 1.1,
     });
 
+    if (p.tet) chalkBanhChung(ctx, boxX + boxW - 108, boxY + 22, 84, "rgba(190,226,170,0.9)", "rgba(251,244,228,0.85)");
     if (christmas) {
         chalkTree(ctx, boxX + boxW - 56, boxY + 16, 86, "rgba(247,243,233,0.75)");
         X.drawStar(ctx, boxX + boxW - 56, boxY + 16, 10, X.XMAS.gold);
@@ -188,7 +213,7 @@ function drawBottomBox(ctx, view, p, christmas) {
 
 async function draw(ctx, view, { theme }) {
     const christmas = theme === "christmas";
-    const p = PALETTES[christmas ? "christmas" : "default"];
+    const p = PALETTES[theme] || PALETTES.default;
 
     // Khung + bảng
     ctx.fillStyle = p.frame;
@@ -208,9 +233,16 @@ async function draw(ctx, view, { theme }) {
         X.drawStringLights(ctx, 0, 8, W, 8, { sag: 34, count: 14, wire: "rgba(0,0,0,0.5)", bulb: 8 });
     }
 
+    if (p.tet) {
+        T.drawBronzeDrum(ctx, W / 2, 560, 330, { color: p.chalk, alpha: 0.08 });
+        T.drawBranch(ctx, W + 24, 215, 220, { angle: 98, bend: -6, seed: "chalk-2", flower: 18 });
+        T.drawSprig(ctx, FRAME + 12, H - FRAME - 10, 130, { angle: 40 });
+        T.drawSprig(ctx, FRAME + 12, FRAME + 10, 130, { kind: "mai", angle: -40 });
+    }
+
     // Nam châm góc phải trên: mỗi món 1 nam châm
-    const magnetColors = christmas ? [X.XMAS.red, X.XMAS.gold] : [p.accent, p.accent2];
-    const magnetInk = christmas ? ["#FFFFFF", "#17291F"] : ["#21352D", "#21352D"];
+    const magnetColors = p.tet ? [T.TET.red, T.TET.mai] : christmas ? [X.XMAS.red, X.XMAS.gold] : [p.accent, p.accent2];
+    const magnetInk = p.tet ? ["#FFF1D0", "#5A2C03"] : christmas ? ["#FFFFFF", "#17291F"] : ["#21352D", "#21352D"];
     let magnetsLeft = RIGHT;
     if (view.dishes.length === 1) {
         drawMagnet(ctx, view.dishes[0], RIGHT - 30, 118, 50, magnetColors[0], magnetInk[0], christmas);

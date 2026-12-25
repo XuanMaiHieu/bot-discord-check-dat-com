@@ -1,6 +1,6 @@
 /**
  * Vẽ thử poster báo cơm cho mọi layout x theme x vài tình huống để xem trước.
- *   node scripts/preview-meal-posters.js <thư mục ra> [layout1,layout2] [default,christmas]
+ *   node scripts/preview-meal-posters.js <thư mục ra> [layout1,layout2] [default,christmas,tet]
  * Mỗi ảnh: <layout>-<theme>-<tình huống>.png
  */
 const fs = require("fs");
@@ -11,7 +11,7 @@ const onlyLayouts = process.argv[3] ? process.argv[3].split(",") : null;
 const onlyThemes = process.argv[4] ? process.argv[4].split(",") : null;
 
 // Nạp layout riêng lẻ để layout đang làm dở không chặn các layout khác
-const { THEMES } = { THEMES: ["default", "christmas"] };
+const { THEME_IDS: THEMES } = require("../utils/meal-poster/schedule");
 const { createCanvas } = require("@napi-rs/canvas");
 const { buildView } = require("../utils/meal-poster/kit");
 

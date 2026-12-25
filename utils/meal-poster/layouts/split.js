@@ -2,10 +2,12 @@
  * Split Screen (1080x1080): chia đôi khung, mỗi món 1 nửa màu riêng (số thứ tự,
  * icon lớn, tên món), dấu "+" tròn ở giữa, pill ngày/tên trên đầu, thẻ "ngày mai" nổi ở đáy.
  * Món lẻ: 1 mảng màu toàn khung. Cặp màu đổi theo thứ.
+ * Tết: "Bắc đào - Nam mai", nửa hồng đào có cành đào, nửa vàng mai có cành mai.
  * Christmas: nửa xanh thông / nửa đỏ, dây đèn, quả châu treo, tuyết rơi, dấu "+" vàng.
  */
 const K = require("../kit");
 const X = require("../christmas");
+const T = require("../../tet/decor");
 
 const W = 1080;
 const H = 1080;
@@ -23,8 +25,13 @@ const CHRISTMAS_PAIR = [
     { bg: "#C8102E", ink: "#FFFFFF", number: "#B50D28" },
 ];
 
+const TET_PAIR = [
+    { bg: "#F9B9C6", ink: "#6B1228", number: "#F4A3B4" },
+    { bg: "#FCCB3A", ink: "#5A2C03", number: "#F3BB1B" },
+];
+
 // Thẻ "ngày mai" ở đáy, trả về mép trên của thẻ
-function toast(ctx, view, christmas) {
+function toast(ctx, view, christmas, tet) {
     const f = view.footer;
     const x = PAD;
     const w = W - PAD * 2;
@@ -36,21 +43,24 @@ function toast(ctx, view, christmas) {
         label = `NGÀY MAI · ${f.label}`;
         value = f.text;
     } else if (f.kind === "weekend") {
-        label = christmas ? "CHÚC MỪNG GIÁNG SINH" : "CUỐI TUẦN";
-        value = christmas ? "Giáng sinh an lành, cuối tuần vui vẻ!" : f.text;
+        label = tet ? "LỜI CHÚC XUÂN" : christmas ? "CHÚC MỪNG GIÁNG SINH" : "CUỐI TUẦN";
+        value = tet ? view.tet.weekend : christmas ? "Giáng sinh an lành, cuối tuần vui vẻ!" : f.text;
     } else {
-        label = christmas ? "MERRY CHRISTMAS" : "CHÚC BẠN";
-        value = "Ngon miệng nhé!";
+        label = tet ? "LỜI CHÚC XUÂN" : christmas ? "MERRY CHRISTMAS" : "CHÚC BẠN";
+        value = tet ? view.tet.wish : "Ngon miệng nhé!";
     }
-    const pill = christmas ? "Ho ho ho!" : "Ngon miệng!";
+    const pill = tet ? (view.tet.before ? `Tết: còn ${view.tet.daysLeft} ngày` : "Chúc mừng năm mới") : christmas ? "Ho ho ho!" : "Ngon miệng!";
+    const themeRed = tet ? T.TET.red : christmas ? X.XMAS.red : null;
     const pillW = K.measure(ctx, pill, 20, "BVP Bold") + 36;
 
     K.withShadow(ctx, { color: "rgba(0,0,0,0.2)", blur: 40, y: 16 }, () => K.fillRoundRect(ctx, x, y, w, h, 28, "#FFFFFF"));
-    K.text(ctx, label, x + 32, y + 38, { size: 18, family: "BVP Bold", color: christmas ? X.XMAS.red : "#6B6B6B", letterSpacing: 2 });
-    K.text(ctx, value, x + 32, y + 78, { size: 32, family: "BVP ExtraBold", color: "#111111", maxWidth: w - 64 - pillW - 20 });
+    K.text(ctx, label, x + 32, y + 38, { size: 18, family: "BVP Bold", color: themeRed || "#6B6B6B", letterSpacing: 2 });
+    const valueW = w - 64 - pillW - 20;
+    const fit = K.fitText(ctx, value, { maxWidth: valueW, maxLines: 1, maxSize: 32, minSize: 24, family: "BVP ExtraBold" });
+    K.text(ctx, fit.lines[0], x + 32, y + 78, { size: fit.size, family: "BVP ExtraBold", color: "#111111", maxWidth: valueW });
     const pillX = x + w - 32 - pillW;
-    K.fillRoundRect(ctx, pillX, y + h / 2 - 22, pillW, 44, 22, christmas ? "#FDECEF" : "#F2F2F2");
-    K.text(ctx, pill, pillX + pillW / 2, y + h / 2 + 1, { size: 20, family: "BVP Bold", color: christmas ? X.XMAS.red : "#111111", align: "center" });
+    K.fillRoundRect(ctx, pillX, y + h / 2 - 22, pillW, 44, 22, themeRed ? "#FDECEF" : "#F2F2F2");
+    K.text(ctx, pill, pillX + pillW / 2, y + h / 2 + 1, { size: 20, family: "BVP Bold", color: themeRed || "#111111", align: "center" });
     return y;
 }
 
@@ -72,9 +82,9 @@ function panel(ctx, dish, index, x, w, c, align, bottomLimit, single, christmas)
         letterSpacing: single ? 3 : 0,
     });
 
-    const iconSize = single ? 280 : 230;
+    const iconSize = single ? 350 : 230;
     const iconX = single ? x + (w - iconSize) / 2 : align === "left" ? left : right - iconSize;
-    const iconY = single ? 270 : 300;
+    const iconY = single ? 262 : 300;
     K.drawIcon(ctx, dish, { x: iconX, y: iconY, size: iconSize, color: c.ink, lineWidth: 2.6 });
 
     const fit = K.fitText(ctx, dish, { maxWidth: innerW, maxLines: single ? 2 : 3, maxSize: single ? 104 : 72, minSize: 40, family: "BVP ExtraBold" });
@@ -83,8 +93,8 @@ function panel(ctx, dish, index, x, w, c, align, bottomLimit, single, christmas)
     K.drawLines(ctx, fit, textX, bottomLimit - textH, { family: "BVP ExtraBold", color: c.ink, align: single ? "center" : align, lineHeight: 1.05 });
 }
 
-function topPill(ctx, view, christmas) {
-    const parts = [christmas ? "CƠM TRƯA NOEL" : "CƠM TRƯA", `${view.weekdayLong} · ${view.dayMonth}${view.isMakeup ? " · LÀM BÙ" : ""}`, view.name];
+function topPill(ctx, view, christmas, tet) {
+    const parts = [tet ? "CƠM XUÂN" : christmas ? "CƠM TRƯA NOEL" : "CƠM TRƯA", `${view.weekdayLong} · ${view.dayMonth}${view.isMakeup ? " · LÀM BÙ" : ""}`, view.name];
     const fonts = ["BVP ExtraBold", "BVP SemiBold", "BVP SemiBold"];
     const dot = 26;
     const nameMax = 380;
@@ -92,7 +102,7 @@ function topPill(ctx, view, christmas) {
     const total = widths.reduce((a, b) => a + b, 0) + dot * 2 * 2 + 64;
     const x0 = (W - total) / 2;
     const y = christmas ? 74 : 48;
-    K.fillRoundRect(ctx, x0, y, total, 60, 30, "#111111");
+    K.fillRoundRect(ctx, x0, y, total, 60, 30, tet ? T.TET.redDark : "#111111");
     let x = x0 + 32;
     parts.forEach((t, i) => {
         K.text(ctx, t, x, y + 31, { size: 24, family: fonts[i], color: "#FFFFFF", letterSpacing: i === 0 ? 2 : 0, maxWidth: i === 2 ? nameMax : undefined });
@@ -106,7 +116,8 @@ function topPill(ctx, view, christmas) {
 
 async function draw(ctx, view, { theme }) {
     const christmas = theme === "christmas";
-    const pair = christmas ? CHRISTMAS_PAIR : PAIRS[view.weekday % PAIRS.length];
+    const tet = theme === "tet";
+    const pair = tet ? TET_PAIR : christmas ? CHRISTMAS_PAIR : PAIRS[view.weekday % PAIRS.length];
     const single = view.dishes.length === 1;
     const bottomLimit = H - PAD - 116 - 44;
 
@@ -124,16 +135,26 @@ async function draw(ctx, view, { theme }) {
         X.drawOrnament(ctx, single ? W - 170 : HALF + 110, 250, 22, "#FFFFFF", { string: 160, stringColor: "rgba(255,255,255,0.5)" });
     }
 
+    if (tet) {
+        // Món lẻ chỉ có 1 màu nền nên 2 cành cùng loại hoa với nền
+        const kinds = single ? Array(2).fill(["dao", "mai"][view.weekday % 2]) : ["dao", "mai"];
+        const len = single ? 330 : 440;
+        T.drawBranch(ctx, -12, 118, len, { angle: 14, bend: 16, kind: kinds[0], seed: "split-l", flower: 28 });
+        T.drawBranch(ctx, W + 12, 118, len, { angle: 166, bend: -16, kind: kinds[1], seed: "split-r", flower: 28 });
+        T.drawPetals(ctx, [0, 120, HALF, 760], { kind: kinds[0], count: 22, seed: "split-pl" });
+        T.drawPetals(ctx, [HALF, 120, HALF, 760], { kind: kinds[1], count: 22, seed: "split-pr" });
+    }
+
     if (!single) {
         const cy = 470;
         K.fillCircle(ctx, HALF, cy, 60, "#FFFFFF");
-        K.strokeCircle(ctx, HALF, cy, 56, christmas ? X.XMAS.gold : "#111111", 8);
-        K.text(ctx, "+", HALF, cy + 2, { size: 72, family: "BVP ExtraBold", color: christmas ? X.XMAS.red : "#111111", align: "center" });
+        K.strokeCircle(ctx, HALF, cy, 56, tet ? T.TET.red : christmas ? X.XMAS.gold : "#111111", 8);
+        K.text(ctx, "+", HALF, cy + 2, { size: 72, family: "BVP ExtraBold", color: tet ? T.TET.red : christmas ? X.XMAS.red : "#111111", align: "center" });
     }
 
-    topPill(ctx, view, christmas);
+    topPill(ctx, view, christmas, tet);
     if (christmas) X.drawSnowGround(ctx, W, H, 70, { seed: "split-g", color: "rgba(248,250,252,0.95)" });
-    toast(ctx, view, christmas);
+    toast(ctx, view, christmas, tet);
 }
 
 module.exports = { id: "split", title: "Split Screen", width: W, height: H, draw };

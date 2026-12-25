@@ -1,10 +1,12 @@
 /**
  * Lunch Wrapped (864x1080): nền tối kiểu "Wrapped", các khối tròn màu ở góc,
  * mỗi món là 1 viên capsule nghiêng có icon. Món lẻ = 1 capsule lớn.
+ * Tết: đêm giao thừa - pháo hoa, mây vàng, capsule đỏ / vàng mai.
  * Christmas: "CHRISTMAS WRAPPED", nền xanh thông, capsule đỏ / vàng, bông tuyết, sao.
  */
 const K = require("../kit");
 const X = require("../christmas");
+const T = require("../../tet/decor");
 
 const W = 864;
 const H = 1080;
@@ -49,11 +51,48 @@ const PALETTES = {
         tag: (combo) => (combo ? "NOEL DUO" : "QUÀ NOEL"),
         next: "MAI BẠN NHẬN",
     },
+    tet: {
+        tet: true,
+        bg: "#1B1140",
+        ink: "#FFF6E3",
+        muted: "#D9C4E8",
+        soft: "#F3E6F7",
+        tagBg: T.TET.mai,
+        tagInk: "#3A1A00",
+        capsules: [
+            { bg: "#D9262B", ink: "#FFF6E3", iconBg: "#FFE9B0", icon: "#A3151A" },
+            { bg: T.TET.mai, ink: "#3A1A00", iconBg: "#7A1218", icon: "#FFE58A" },
+        ],
+        title: "TẾT WRAPPED",
+        intro: (name) => `${name} ơi, lộc trưa nay của bạn là…`,
+        tag: (combo) => (combo ? "LỘC CÓ ĐÔI" : "LỘC TRƯA"),
+        next: "LỘC NGÀY MAI",
+    },
 };
+
+// Đêm giao thừa: trời tím chàm, pháo hoa góc phải, mây vàng góc trái dưới
+function drawNewYearNight(ctx) {
+    const sky = ctx.createLinearGradient(0, 0, 0, H);
+    sky.addColorStop(0, "#150D38");
+    sky.addColorStop(0.6, "#3A1450");
+    sky.addColorStop(1, "#7A1F45");
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, W, H);
+    const rand = K.seededRandom("tet-wrapped-stars");
+    for (let i = 0; i < 70; i++) K.fillCircle(ctx, rand() * W, rand() * H * 0.75, 0.8 + rand() * 1.8, "rgba(255,255,255,0.5)");
+    T.drawFirework(ctx, 690, 170, 180, { color: "#FFD04A", seed: "w1", rays: 24 });
+    T.drawFirework(ctx, 480, 215, 85, { color: "#FF8FB0", color2: "#FFE58A", seed: "w2", rays: 16 });
+    T.drawFirework(ctx, 800, 400, 95, { color: "#FF6A5A", color2: "#FFE58A", seed: "w3", rays: 16 });
+    T.drawCloud(ctx, 150, H + 4, 400, { color: "#F3C45E", fill: "#5A1740", lineWidth: 5 });
+}
 
 function drawBackground(ctx, p, christmas) {
     ctx.fillStyle = p.bg;
     ctx.fillRect(0, 0, W, H);
+    if (p.tet) {
+        drawNewYearNight(ctx);
+        return;
+    }
     K.fillCircle(ctx, W + 90, 110, 230, p.blobBig);
     K.fillCircle(ctx, W - 210, 250, 90, p.blobSmall);
     K.strokeCircle(ctx, 100, H + 60, 230, p.ring, 60);
@@ -138,11 +177,11 @@ function drawFooter(ctx, view, p, christmas) {
         label = `${p.next} · ${f.label}`;
         message = f.empty ? f.text : f.dishes.join(" + ");
     } else if (f.kind === "weekend") {
-        label = christmas ? "CUỐI TUẦN AN LÀNH" : "WEEKEND MODE";
-        message = christmas ? "Giáng sinh an lành, cuối tuần vui vẻ nha!" : f.text;
+        label = p.tet ? "LỜI CHÚC XUÂN" : christmas ? "CUỐI TUẦN AN LÀNH" : "WEEKEND MODE";
+        message = p.tet ? view.tet.weekend : christmas ? "Giáng sinh an lành, cuối tuần vui vẻ nha!" : f.text;
     } else {
-        label = "ENJOY";
-        message = christmas ? "Merry Christmas & ngon miệng nhé!" : "Ăn ngon, chiều làm việc hăng say!";
+        label = p.tet ? "LỜI CHÚC XUÂN" : "ENJOY";
+        message = p.tet ? view.tet.wish : christmas ? "Merry Christmas & ngon miệng nhé!" : "Ăn ngon, chiều làm việc hăng say!";
     }
     const fit = K.fitText(ctx, message, { maxWidth, maxLines: 2, maxSize: 30, minSize: 22, family: "BVP ExtraBold" });
     const bh = K.blockHeight(fit, 1.15);
@@ -154,7 +193,7 @@ function drawFooter(ctx, view, p, christmas) {
 
 async function draw(ctx, view, { theme }) {
     const christmas = theme === "christmas";
-    const p = PALETTES[christmas ? "christmas" : "default"];
+    const p = PALETTES[theme] || PALETTES.default;
     drawBackground(ctx, p, christmas);
     drawHeader(ctx, view, p);
 
@@ -168,7 +207,7 @@ async function draw(ctx, view, { theme }) {
     if (view.dishes.length === 1) {
         const layout = capsuleLayout(ctx, view.dishes[0], capW + 20, true);
         const cy = Math.min((zoneTop + zoneBottom) / 2, zoneBottom - layout.h / 2 - 20);
-        drawCapsule(ctx, { cx: W / 2, cy, w: capW + 20, angle: -3, c: p.capsules[0], dish: view.dishes[0], label: christmas ? "MÓN QUÀ" : "MÓN", layout });
+        drawCapsule(ctx, { cx: W / 2, cy, w: capW + 20, angle: -3, c: p.capsules[0], dish: view.dishes[0], label: p.tet ? "LỘC HÔM NAY" : christmas ? "MÓN QUÀ" : "MÓN", layout });
     } else {
         const l1 = capsuleLayout(ctx, view.dishes[0], capW, false);
         const l2 = capsuleLayout(ctx, view.dishes[1], capW, false);

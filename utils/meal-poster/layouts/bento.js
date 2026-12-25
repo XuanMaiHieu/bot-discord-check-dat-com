@@ -2,9 +2,11 @@
  * Bento Pair (1080x1080): hộp cơm chia ngăn. Combo = 2 ngăn món ngang nhau,
  * món lẻ = 1 ngăn rộng. Hàng dưới: ngày mai (hoặc lời chúc thứ 6) + lời nhắn theo thứ.
  * Christmas: ngăn đỏ / xanh thông có tuyết đọng, nhánh tầm gửi, quả châu.
+ * Tết: ngăn mai vàng / đỏ son, cành hoa mọc trong ngăn, ngăn lá dong có bánh chưng.
  */
 const K = require("../kit");
 const X = require("../christmas");
+const T = require("../../tet/decor");
 
 const W = 1080;
 const H = 1080;
@@ -40,6 +42,21 @@ const PALETTES = {
         info: { bg: "#FFFFFF", border: "#E7D3B0", label: X.XMAS.red, ink: "#1A2E22", sub: "#5B6472" },
         mood: { bg: "#E3B341", border: "#A87C12", label: "#5A4005", ink: "#2E2003" },
     },
+    tet: {
+        tet: true,
+        bg: "#FFF1DC",
+        ink: T.TET.ink,
+        chipBg: T.TET.red,
+        chipInk: "#FFF1DC",
+        accent: T.TET.red,
+        muted: "#7A5240",
+        tiles: [
+            { bg: "#FCCB3A", border: "#E5A50F", number: "#F6BC1B", label: "#7A4A00", ink: "#4A2503", circle: "#FFF8E6", icon: "#8C3B00", flower: "mai" },
+            { bg: "#C62022", border: "#8C1218", number: "#B3181C", label: "#FFD9B8", ink: "#FFF6E3", circle: "#FFF1DC", icon: "#A3151A", flower: "dao" },
+        ],
+        info: { bg: "#FFFFFF", border: "#F2CBB0", label: T.TET.red, ink: T.TET.ink, sub: "#6E5348" },
+        mood: { bg: "#2F7D3B", border: "#1D5429", label: "#DDF0C8", ink: "#FFFFFF" },
+    },
 };
 
 // Lời nhắn ở ngăn góc dưới phải, theo thứ trong tuần
@@ -49,7 +66,7 @@ const MOODS = {
 };
 
 function drawHeader(ctx, view, p, christmas) {
-    const chip = christmas ? "CƠM TRƯA NOEL" : "CƠM TRƯA";
+    const chip = p.tet ? "CƠM TRƯA NGÀY XUÂN" : christmas ? "CƠM TRƯA NOEL" : "CƠM TRƯA";
     const chipW = K.measure(ctx, chip, 22, "BVP ExtraBold", 2) + 44;
     K.fillRoundRect(ctx, PAD, PAD + 4, chipW, 50, 25, p.chipBg);
     K.text(ctx, chip, PAD + 22, PAD + 30, { size: 22, family: "BVP ExtraBold", color: p.chipInk, letterSpacing: 2 });
@@ -57,8 +74,9 @@ function drawHeader(ctx, view, p, christmas) {
     K.text(ctx, day, PAD + chipW + 18, PAD + 30, { size: 26, family: "BVP Bold", color: p.ink });
 
     const nameRight = W - PAD - (christmas ? 0 : 0);
-    K.text(ctx, christmas ? "Hộp quà trưa của" : "Lunch box của", nameRight, PAD + 14, { size: 22, family: "PF BoldItalic", color: p.accent, align: "right" });
-    K.text(ctx, view.name, nameRight, PAD + 50, { size: 30, family: "BVP ExtraBold", color: p.ink, align: "right", maxWidth: 420 });
+    K.text(ctx, p.tet ? "Mâm xuân của" : christmas ? "Hộp quà trưa của" : "Lunch box của", nameRight, PAD + 14, { size: 22, family: "PF BoldItalic", color: p.accent, align: "right" });
+    const nameFit = K.fitText(ctx, view.name, { maxWidth: p.tet ? 330 : 420, maxLines: 1, maxSize: 30, minSize: 20, family: "BVP ExtraBold" });
+    K.text(ctx, nameFit.lines[0], nameRight, PAD + 50, { size: nameFit.size, family: "BVP ExtraBold", color: p.ink, align: "right" });
 }
 
 function drawDishTile(ctx, dish, index, x, y, w, h, t, christmas, total) {
@@ -68,13 +86,22 @@ function drawDishTile(ctx, dish, index, x, y, w, h, t, christmas, total) {
     ctx.save();
     K.roundRectPath(ctx, x, y, w, h, 32);
     ctx.clip();
-    K.text(ctx, `0${index + 1}`, x + w - 24, y + 84, { size: 160, family: "BVP ExtraBold", color: t.number, align: "right" });
+    if (total > 1) K.text(ctx, `0${index + 1}`, x + w - 24, y + 84, { size: 160, family: "BVP ExtraBold", color: t.number, align: "right" });
+    if (t.flower) {
+        T.drawBranch(ctx, x + w + 10, y + (total === 1 ? 40 : 150), total === 1 ? 430 : 260, {
+            angle: 160,
+            bend: total === 1 ? -25 : 20,
+            kind: t.flower,
+            seed: `bento-${index}`,
+            flower: 24,
+        });
+    }
     ctx.restore();
 
     const circle = total === 1 ? 190 : 150;
     K.fillCircle(ctx, x + 36 + circle / 2, y + 36 + circle / 2, circle / 2, t.circle);
     const iconSize = circle * 0.62;
-    K.drawIcon(ctx, dish, { x: x + 36 + (circle - iconSize) / 2, y: y + 36 + (circle - iconSize) / 2, size: iconSize, color: christmas ? (index === 0 ? X.XMAS.green : X.XMAS.redDark) : t.ink });
+    K.drawIcon(ctx, dish, { x: x + 36 + (circle - iconSize) / 2, y: y + 36 + (circle - iconSize) / 2, size: iconSize, color: t.icon || (christmas ? (index === 0 ? X.XMAS.green : X.XMAS.redDark) : t.ink) });
 
     const maxWidth = w - 72;
     const fit = K.fitText(ctx, dish, { maxWidth, maxLines: 3, maxSize: total === 1 ? 84 : 56, minSize: 34, family: "BVP ExtraBold" });
@@ -108,7 +135,7 @@ function drawInfoTile(ctx, view, x, y, w, h, p) {
         }
     } else {
         const label = f.kind === "weekend" ? "CUỐI TUẦN" : "CHÚC BẠN";
-        const message = f.kind === "weekend" ? f.text : "Ngon miệng nhé!";
+        const message = f.kind === "weekend" ? (p.tet ? view.tet.weekend : f.text) : p.tet ? view.tet.wish : "Ngon miệng nhé!";
         K.text(ctx, label, x + 36, y + 52, { size: 20, family: "BVP Bold", color: t.label, letterSpacing: 2 });
         const fit = K.fitText(ctx, message, { maxWidth: inner, maxLines: 3, maxSize: 34, minSize: 24, family: "BVP ExtraBold" });
         K.drawLines(ctx, fit, x + 36, y + 80, { family: "BVP ExtraBold", color: t.ink });
@@ -119,22 +146,25 @@ function drawMoodTile(ctx, view, x, y, w, h, p, christmas) {
     const t = p.mood;
     K.fillRoundRect(ctx, x, y, w, h, 32, t.bg);
     K.strokeRoundRect(ctx, x + 1, y + 1, w - 2, h - 2, 31, t.border, 2);
-    K.text(ctx, christmas ? "LỜI CHÚC NOEL" : "LỜI NHẮN", x + 36, y + 52, { size: 20, family: "BVP Bold", color: t.label, letterSpacing: 2 });
-    const message = (christmas ? MOODS.christmas : MOODS.default)[view.weekday];
-    const fit = K.fitText(ctx, message, { maxWidth: w - 72 - (christmas ? 90 : 0), maxLines: 2, maxSize: 40, minSize: 26, family: "BVP ExtraBold" });
+    K.text(ctx, p.tet ? "LỜI CHÚC XUÂN" : christmas ? "LỜI CHÚC NOEL" : "LỜI NHẮN", x + 36, y + 52, { size: 20, family: "BVP Bold", color: t.label, letterSpacing: 2 });
+    const message = p.tet ? view.tet.short : (christmas ? MOODS.christmas : MOODS.default)[view.weekday];
+    const fit = K.fitText(ctx, message, { maxWidth: w - 72 - (p.tet ? 150 : christmas ? 90 : 0), maxLines: p.tet ? 3 : 2, maxSize: 40, minSize: 26, family: "BVP ExtraBold" });
     K.drawLines(ctx, fit, x + 36, y + 80, { family: "BVP ExtraBold", color: t.ink });
     if (christmas) {
         X.drawOrnament(ctx, x + w - 70, y + h - 70, 30, X.XMAS.red, { string: 26 });
         X.drawStar(ctx, x + w - 60, y + 50, 18, "#FFFFFF");
     }
+    if (p.tet) T.drawBanhChung(ctx, x + w - 96, y + h - 96, 124, { angle: -8 });
 }
 
 async function draw(ctx, view, { theme }) {
     const christmas = theme === "christmas";
-    const p = PALETTES[christmas ? "christmas" : "default"];
+    const p = PALETTES[theme] || PALETTES.default;
     ctx.fillStyle = p.bg;
     ctx.fillRect(0, 0, W, H);
     if (christmas) X.drawSnowfall(ctx, W, H, { count: 40, seed: "bento", color: "rgba(200,16,46,0.08)", minR: 3, maxR: 8 });
+
+    if (p.tet) T.drawPetals(ctx, [0, 0, W, H], { count: 40, seed: "bento", alpha: 0.5 });
 
     drawHeader(ctx, view, p, christmas);
 
@@ -155,7 +185,7 @@ async function draw(ctx, view, { theme }) {
     drawMoodTile(ctx, view, PAD + colW + GAP, rowY, colW, bottomRowH, p, christmas);
 
     K.text(ctx, "Bếp VP ABC · 12:00", PAD, H - PAD - 10, { size: 20, family: "BVP SemiBold", color: p.muted });
-    K.text(ctx, christmas ? "Merry Christmas!" : "Ngon miệng nhé!", W - PAD, H - PAD - 10, { size: 20, family: "BVP SemiBold", color: p.muted, align: "right" });
+    K.text(ctx, p.tet ? `Xuân ${view.tet.yearName} an khang` : christmas ? "Merry Christmas!" : "Ngon miệng nhé!", W - PAD, H - PAD - 10, { size: 20, family: "BVP SemiBold", color: p.muted, align: "right" });
 
     if (christmas) X.drawHolly(ctx, W - PAD - 40, top + 30, 90, { angle: 20 });
 }

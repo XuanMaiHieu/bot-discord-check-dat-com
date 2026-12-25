@@ -2,10 +2,12 @@
  * Nhật báo 12h (864x1080): trang nhất báo, tít lớn là tên món, "ảnh" minh họa
  * là icon món kèm chú thích, hộp dự báo ngày mai ở chân trang.
  * Combo = tít 2 món nối "sánh đôi cùng" + 2 ảnh; món lẻ = tít lớn + 1 ảnh rộng.
+ * Tết: "Nhật Báo Xuân" - giai phẩm báo Tết, viền đỏ góc triện, triện đầu dê, ảnh nền đào / mai.
  * Christmas: "Nhật Báo Giáng Sinh", ấn bản đặc biệt, viền đỏ - xanh, tầm gửi.
  */
 const K = require("../kit");
 const X = require("../christmas");
+const T = require("../../tet/decor");
 
 const W = 864;
 const H = 1080;
@@ -38,6 +40,19 @@ const PALETTES = {
         noteBg: "#14532D",
         noteInk: "#FFF6E5",
     },
+    tet: {
+        tet: true,
+        bg: "#FFF4DC",
+        ink: T.TET.ink,
+        muted: "#6B4A3C",
+        accent: T.TET.red,
+        photos: ["#FBD3DB", "#FFE08A"],
+        ruleTop: T.TET.red,
+        title: "Nhật Báo Xuân",
+        joiner: "— cùng đón xuân với —",
+        noteBg: T.TET.red,
+        noteInk: "#FFF1D0",
+    },
 };
 
 const NOTES = {
@@ -61,11 +76,15 @@ function drawMasthead(ctx, view, p, christmas) {
         ctx.fillStyle = X.XMAS.green;
         ctx.fillRect(PAD, PAD + 8, W - PAD * 2, 3);
     }
-    const fit = K.fitText(ctx, p.title, { maxWidth: W - PAD * 2 - (christmas ? 140 : 0), maxLines: 1, maxSize: 74, minSize: 48, family: "PF Black" });
+    const fit = K.fitText(ctx, p.title, { maxWidth: W - PAD * 2 - (christmas ? 140 : p.tet ? 220 : 0), maxLines: 1, maxSize: 74, minSize: 48, family: "PF Black" });
     K.text(ctx, fit.lines[0], W / 2, PAD + 58, { size: fit.size, family: "PF Black", color: p.ink, align: "center" });
     if (christmas) {
         X.drawHolly(ctx, PAD + 34, PAD + 58, 70, { angle: -20 });
         X.drawHolly(ctx, W - PAD - 34, PAD + 58, 70, { angle: 20 });
+    }
+    if (p.tet) {
+        T.drawSprig(ctx, PAD + 58, PAD + 56, 112, { angle: -14 });
+        T.drawSprig(ctx, W - PAD - 58, PAD + 56, 112, { kind: "mai", angle: 14 });
     }
     K.line(ctx, PAD, PAD + 106, W - PAD, PAD + 106, p.ink, 2);
     const sub = PAD + 128;
@@ -77,10 +96,11 @@ function drawMasthead(ctx, view, p, christmas) {
 
 function drawKicker(ctx, view, p) {
     const y = PAD + 186;
-    const kw = K.measure(ctx, p.kicker, 17, "BVP ExtraBold", 2) + 24;
+    const kicker = p.tet ? `SỐ XUÂN ${view.tet.yearUpper}` : p.kicker;
+    const kw = K.measure(ctx, kicker, 17, "BVP ExtraBold", 2) + 24;
     ctx.fillStyle = p.accent;
     ctx.fillRect(PAD, y - 17, kw, 34);
-    K.text(ctx, p.kicker, PAD + 12, y + 1, { size: 17, family: "BVP ExtraBold", color: "#FFFFFF", letterSpacing: 2 });
+    K.text(ctx, kicker, PAD + 12, y + 1, { size: 17, family: "BVP ExtraBold", color: "#FFFFFF", letterSpacing: 2 });
     K.text(ctx, `Độc quyền cho ${view.name}`, PAD + kw + 14, y + 1, { size: 18, family: "BVP SemiBold", color: p.muted, maxWidth: W - PAD * 2 - kw - 14 });
 }
 
@@ -110,24 +130,33 @@ function drawHeadline(ctx, view, p, top) {
 }
 
 // "Ảnh" minh họa: khung + icon + chú thích nghiêng
-function drawPhoto(ctx, dish, x, y, w, h, p, iconColor) {
-    ctx.fillStyle = p.photo;
+function drawPhoto(ctx, dish, x, y, w, h, p, iconColor, index = 0) {
+    ctx.fillStyle = p.photos ? p.photos[index] : p.photo;
     ctx.fillRect(x, y, w, h - 40);
     ctx.strokeStyle = p.ink;
     ctx.lineWidth = 2;
     ctx.strokeRect(x + 1, y + 1, w - 2, h - 42);
     const size = Math.min(w * 0.5, h - 80);
     K.drawIcon(ctx, dish, { x: x + (w - size) / 2, y: y + (h - 40 - size) / 2, size, color: iconColor });
+    if (p.tet) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(x + 2, y + 2, w - 4, h - 44);
+        ctx.clip();
+        T.drawBranch(ctx, x + w + 6, y - 4, w * 0.36, { angle: 158, bend: -24, kind: index ? "mai" : "dao", seed: `news-${index}`, flower: 15 });
+        ctx.restore();
+    }
     K.text(ctx, pf(dish), x, y + h - 16, { size: 18, family: "PF BoldItalic", color: p.muted, maxWidth: w });
 }
 
 function drawNote(ctx, view, x, y, w, h, p, christmas) {
     ctx.fillStyle = p.noteBg;
     ctx.fillRect(x, y, w, h - 40);
-    K.text(ctx, christmas ? "LỜI CHÚC NOEL" : "LỜI NHẮN HÔM NAY", x + 24, y + 36, { size: 15, family: "BVP ExtraBold", color: p.noteInk, letterSpacing: 2 });
-    const fit = K.fitText(ctx, (christmas ? NOTES.christmas : NOTES.default)[view.weekday], { maxWidth: w - 48, maxLines: 3, maxSize: 40, minSize: 24, family: "PF Black" });
+    K.text(ctx, p.tet ? "LỜI CHÚC XUÂN" : christmas ? "LỜI CHÚC NOEL" : "LỜI NHẮN HÔM NAY", x + 24, y + 36, { size: 15, family: "BVP ExtraBold", color: p.noteInk, letterSpacing: 2 });
+    const fit = K.fitText(ctx, p.tet ? view.tet.short : (christmas ? NOTES.christmas : NOTES.default)[view.weekday], { maxWidth: w - 48, maxLines: 3, maxSize: 40, minSize: 24, family: "PF Black" });
     K.drawLines(ctx, fit, x + 24, y + 62, { family: "PF Black", color: p.noteInk, lineHeight: 1.1 });
     if (christmas) X.drawSnowflake(ctx, x + w - 46, y + h - 86, 44, "rgba(255,246,229,0.5)");
+    if (p.tet) T.drawYearSeal(ctx, x + w - 82, y + h - 122, 62, { isGoatYear: view.tet.isGoatYear, bg: T.TET.redDark });
 }
 
 function drawBottom(ctx, view, p, christmas, y) {
@@ -136,18 +165,18 @@ function drawBottom(ctx, view, p, christmas, y) {
     ctx.strokeStyle = p.ink;
     ctx.lineWidth = 2;
     ctx.strokeRect(PAD + 1, y, W - PAD * 2 - 2, h);
-    ctx.fillStyle = christmas ? X.XMAS.red : p.ink;
+    ctx.fillStyle = p.tet ? T.TET.red : christmas ? X.XMAS.red : p.ink;
     ctx.fillRect(PAD + half, y, half, h);
 
     const f = view.footer;
     let label = "BẢN TIN KẾT";
-    let value = "Chúc bạn ăn ngon miệng!";
+    let value = p.tet ? view.tet.wish : "Chúc bạn ăn ngon miệng!";
     if (f.kind === "tomorrow") {
         label = `DỰ BÁO NGÀY MAI · ${f.label}`;
         value = f.text;
     } else if (f.kind === "weekend") {
-        label = "TIN CUỐI TUẦN";
-        value = christmas ? "Giáng sinh an lành, cuối tuần vui vẻ!" : f.text;
+        label = p.tet ? "LỜI CHÚC XUÂN" : "TIN CUỐI TUẦN";
+        value = p.tet ? view.tet.weekend : christmas ? "Giáng sinh an lành, cuối tuần vui vẻ!" : f.text;
     }
     K.text(ctx, label, PAD + 20, y + 28, { size: 15, family: "BVP ExtraBold", color: p.ink, letterSpacing: 2, maxWidth: half - 40 });
     const fit = K.fitText(ctx, pf(value), { maxWidth: half - 40, maxLines: 2, maxSize: 24, minSize: 16, family: "PF Black" });
@@ -161,7 +190,7 @@ function drawBottom(ctx, view, p, christmas, y) {
 
 async function draw(ctx, view, { theme }) {
     const christmas = theme === "christmas";
-    const p = PALETTES[christmas ? "christmas" : "default"];
+    const p = PALETTES[theme] || PALETTES.default;
     ctx.fillStyle = p.bg;
     ctx.fillRect(0, 0, W, H);
     if (christmas) {
@@ -174,6 +203,15 @@ async function draw(ctx, view, { theme }) {
         ctx.strokeRect(26, 26, W - 52, H - 52);
     }
 
+    if (p.tet) {
+        ctx.strokeStyle = T.TET.red;
+        ctx.lineWidth = 6;
+        ctx.strokeRect(14, 14, W - 28, H - 28);
+        ctx.strokeStyle = T.TET.gold;
+        ctx.lineWidth = 2;
+        ctx.strokeRect(24, 24, W - 48, H - 48);
+    }
+
     drawMasthead(ctx, view, p, christmas);
     drawKicker(ctx, view, p);
     const headBottom = drawHeadline(ctx, view, p, PAD + 222);
@@ -184,9 +222,9 @@ async function draw(ctx, view, { theme }) {
     const rowY = rowTop + 22;
     const rowH = bottomY - 24 - rowY;
     const colW = (W - PAD * 2 - 28) / 2;
-    const iconColors = christmas ? [X.XMAS.green, X.XMAS.red] : [p.ink, p.ink];
+    const iconColors = p.tet ? ["#8E1F45", "#7A3B00"] : christmas ? [X.XMAS.green, X.XMAS.red] : [p.ink, p.ink];
     if (view.isCombo) {
-        view.dishes.forEach((dish, i) => drawPhoto(ctx, dish, PAD + i * (colW + 28), rowY, colW, rowH, p, iconColors[i]));
+        view.dishes.forEach((dish, i) => drawPhoto(ctx, dish, PAD + i * (colW + 28), rowY, colW, rowH, p, iconColors[i], i));
     } else {
         drawPhoto(ctx, view.dishes[0], PAD, rowY, colW, rowH, p, iconColors[0]);
         drawNote(ctx, view, PAD + colW + 28, rowY, colW, rowH, p, christmas);

@@ -95,7 +95,7 @@ async function runMorningQuotes(ctx, now = new Date()) {
 /**
  * Gửi thử vào DM (cho /quote-test): hỗ trợ chọn layout & nguồn (AI thật hoặc kho có sẵn).
  */
-async function sendTestPreview(ctx, discordId, kind, { layout = null, sourceMode = "ai", now = new Date() } = {}) {
+async function sendTestPreview(ctx, discordId, kind, { layout = null, theme = null, sourceMode = "ai", now = new Date() } = {}) {
     if (kind === "moi") {
         const res = await ctx.sendCardToUser(discordId, buildInviteCard());
         return { ...res, source: "invite" };
@@ -128,6 +128,7 @@ async function sendTestPreview(ctx, discordId, kind, { layout = null, sourceMode
         isRestDay: flags.isRestDay,
         isMakeup: flags.isMakeup,
         layout,
+        theme,
     });
 
     const card = buildMorningQuoteCard({

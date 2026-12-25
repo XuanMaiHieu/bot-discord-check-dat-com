@@ -2,12 +2,14 @@
  * Layout gốc (1200x520): nền gradient theo thứ, tên món cỡ lớn, emoji món,
  * dải "Ngày mai" ở đáy.
  * Christmas: nền đỏ/xanh thông, dây đèn trên đầu, tuyết rơi, mũ Noel trên emoji.
+ * Tết: nền đỏ son / hồng đào / lá dong, cành hoa vươn từ góc phải, cánh hoa rơi.
  */
 const { WEEKDAY_SHORT, formatDayMonth } = require("../../workdays");
 const { getDishEmoji } = require("../../dish-emoji");
 const { WEEKEND_GREETING } = require("../../meal-card");
 const { fitText, truncateToWidth, loadEmojiImage } = require("../kit");
 const X = require("../christmas");
+const T = require("../../tet/decor");
 
 const WIDTH = 1200;
 const HEIGHT = 520;
@@ -31,8 +33,18 @@ const CHRISTMAS_GRADIENTS = [
     ["#1E7A46", "#0B3D22"],
 ];
 
-function drawBackground(ctx, view, christmas) {
-    const [light, dark] = christmas
+// Tết: [màu sáng, màu tối, loại hoa]
+const TET_GRADIENTS = [
+    ["#DE4433", "#8C1218", "mai"],
+    ["#EC7A95", "#A8264F", "mai"],
+    ["#3B9152", "#14502B", "dao"],
+];
+const tetGradient = (view) => TET_GRADIENTS[view.date.getDate() % TET_GRADIENTS.length];
+
+function drawBackground(ctx, view, christmas, tet) {
+    const [light, dark] = tet
+        ? tetGradient(view)
+        : christmas
         ? CHRISTMAS_GRADIENTS[view.date.getDate() % 2]
         : WEEKDAY_GRADIENTS[view.weekday];
     const gradient = ctx.createLinearGradient(0, 0, WIDTH, HEIGHT);
@@ -54,20 +66,24 @@ function drawBackground(ctx, view, christmas) {
         X.drawSnowfall(ctx, WIDTH, HEIGHT, { count: 70, seed: "classic", color: "rgba(255,255,255,0.35)" });
         X.drawSnowflakes(ctx, WIDTH, HEIGHT, { count: 5, seed: "classic-f", color: "rgba(255,255,255,0.18)", area: [700, 40, 480, 360] });
     }
+    if (tet) {
+        T.drawCloud(ctx, WIDTH - 190, HEIGHT - FOOTER_HEIGHT, 380, { color: "rgba(255,226,150,0.45)", lineWidth: 3 });
+        T.drawPetals(ctx, [500, 20, 700, 400], { kind: tetGradient(view)[2], count: 26, seed: "classic" });
+    }
 }
 
-function drawHeader(ctx, view, christmas) {
-    const label = christmas ? "CƠM TRƯA GIÁNG SINH" : "CƠM TRƯA HÔM NAY";
+function drawHeader(ctx, view, christmas, tet) {
+    const label = tet ? "CƠM TRƯA NGÀY XUÂN" : christmas ? "CƠM TRƯA GIÁNG SINH" : "CƠM TRƯA HÔM NAY";
     const top = christmas ? 62 : 50;
     ctx.font = '26px "BVP Bold"';
     ctx.textBaseline = "middle";
     const labelWidth = ctx.measureText(label).width;
 
-    ctx.fillStyle = christmas ? "rgba(255,255,255,0.95)" : "rgba(255,255,255,0.22)";
+    ctx.fillStyle = tet ? T.TET.goldLight : christmas ? "rgba(255,255,255,0.95)" : "rgba(255,255,255,0.22)";
     ctx.beginPath();
     ctx.roundRect(PADDING_LEFT, top, labelWidth + 40, 50, 25);
     ctx.fill();
-    ctx.fillStyle = christmas ? X.XMAS.red : "#fff";
+    ctx.fillStyle = tet ? T.TET.redDark : christmas ? X.XMAS.red : "#fff";
     ctx.fillText(label, PADDING_LEFT + 20, top + 26);
 
     const dayText =
@@ -161,18 +177,18 @@ async function drawTomorrow(ctx, footer) {
 }
 
 // Thứ 6 không có cơm thứ 7: dải cuối là lời chúc cuối tuần, tự giảm cỡ chữ cho vừa
-async function drawWeekendGreeting(ctx, christmas) {
+async function drawWeekendGreeting(ctx, christmas, tetGreeting) {
     const centerY = HEIGHT - FOOTER_HEIGHT / 2;
     drawFooterBar(ctx);
 
     let x = PADDING_LEFT;
-    const icon = await loadEmojiImage(christmas ? "🎄" : "🎉", 80);
+    const icon = await loadEmojiImage(tetGreeting ? "🧧" : christmas ? "🎄" : "🎉", 80);
     if (icon) {
         ctx.drawImage(icon, x, centerY - 20, 40, 40);
         x += 56;
     }
 
-    const greeting = christmas ? "Giáng sinh an lành, cuối tuần vui vẻ nha!" : WEEKEND_GREETING;
+    const greeting = tetGreeting ? tetGreeting : christmas ? "Giáng sinh an lành, cuối tuần vui vẻ nha!" : WEEKEND_GREETING;
     const maxWidth = WIDTH - x - 40;
     let size = 30;
     ctx.font = `${size}px "BVP Bold"`;
@@ -187,16 +203,21 @@ async function drawWeekendGreeting(ctx, christmas) {
 
 async function draw(ctx, view, { theme }) {
     const christmas = theme === "christmas";
-    drawBackground(ctx, view, christmas);
+    const tet = theme === "tet";
+    drawBackground(ctx, view, christmas, tet);
+    if (tet) {
+        T.drawBranch(ctx, WIDTH + 12, 4, 330, { angle: 165, bend: -10, kind: tetGradient(view)[2], seed: "classic-1", flower: 25 });
+        T.drawBranch(ctx, WIDTH + 12, 330, 200, { angle: 215, bend: 20, kind: tetGradient(view)[2], seed: "classic-2", flower: 20 });
+    }
     await drawDishEmoji(ctx, view.dishText, christmas);
     if (christmas) {
         X.drawStringLights(ctx, -20, 14, WIDTH + 20, 14, { sag: 26, count: 18, wire: "rgba(0,0,0,0.35)", bulb: 8 });
     }
-    drawHeader(ctx, view, christmas);
+    drawHeader(ctx, view, christmas, tet);
     drawDish(ctx, view.dishText, christmas);
     drawName(ctx, view.name);
     if (view.footer.kind === "tomorrow") await drawTomorrow(ctx, view.footer);
-    else if (view.footer.kind === "weekend") await drawWeekendGreeting(ctx, christmas);
+    else if (view.footer.kind === "weekend") await drawWeekendGreeting(ctx, christmas, tet ? view.tet.weekend : null);
 }
 
 module.exports = { id: "classic", title: "Gốc (gradient)", width: WIDTH, height: HEIGHT, draw };

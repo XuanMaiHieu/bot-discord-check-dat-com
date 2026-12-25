@@ -21,7 +21,7 @@ const fs = require("fs");
 const path = require("path");
 const { WORKDAY_QUOTES, WEEKEND_QUOTES, QUOTES_BY_ID, pickNextQuote, pickRandomQuote } = require("./quotes");
 const { fetchQuoteBatchFromAgy, inferMoodAndSymbol, getModel } = require("./agy-quote");
-const { renderQuotePoster, resolveLayoutId } = require("./poster");
+const { renderQuotePoster, resolveLayoutId, resolveTheme } = require("./poster");
 
 const MAX_RECENT_QUOTES = 50;
 const MAX_GENERATED_QUOTES = 1000;
@@ -34,7 +34,7 @@ let filePath = null;
 let state = null;
 let dailyInFlight = null;
 let refillInFlight = null;
-let dailyPosterCache = null; // { quoteId, dateKey, layoutId, png }
+let dailyPosterCache = null; // { quoteId, dateKey, layoutId, theme, png }
 
 function init(dataDir) {
     filePath = path.join(dataDir, "state.json");
@@ -356,18 +356,20 @@ function getDailyQuoteId(date = new Date()) {
 async function getDailyPoster({ quote, date, isRestDay, isMakeup }) {
     const key = dateKey(date);
     const layoutId = resolveLayoutId({ date, isRestDay });
+    const theme = resolveTheme();
     if (
         dailyPosterCache &&
         dailyPosterCache.quoteId === quote.id &&
         dailyPosterCache.dateKey === key &&
         dailyPosterCache.layoutId === layoutId &&
+        dailyPosterCache.theme === theme &&
         dailyPosterCache.png
     ) {
         return { png: dailyPosterCache.png, layoutId };
     }
-    const { png } = await renderQuotePoster({ quote: enrichQuote(quote), date, isRestDay, isMakeup, layout: layoutId });
+    const { png } = await renderQuotePoster({ quote: enrichQuote(quote), date, isRestDay, isMakeup, layout: layoutId, theme });
     if (png) {
-        dailyPosterCache = { quoteId: quote.id, dateKey: key, layoutId, png };
+        dailyPosterCache = { quoteId: quote.id, dateKey: key, layoutId, theme, png };
     }
     return { png, layoutId };
 }

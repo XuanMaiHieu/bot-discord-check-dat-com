@@ -1,10 +1,12 @@
 /**
  * Neo-Brutal Lunch Fight (1080x1080): nền màu rực, viền đen dày, bóng đổ cứng.
  * Combo = 2 card lệch nhau + huy hiệu "VS"; món lẻ = 1 card lớn.
+ * Tết: nền vàng mai, thẻ hồng / đỏ, dây pháo, "SẮP TẾT RỒI!".
  * Christmas: nền đỏ, card trắng/xanh thông, sticker sao + kẹo gậy, "HO HO HO".
  */
 const K = require("../kit");
 const X = require("../christmas");
+const T = require("../../tet/decor");
 
 const W = 1080;
 const H = 1080;
@@ -40,6 +42,19 @@ const PALETTES = {
         star: "#E3B341",
         headlineInk: "#FFFFFF",
     },
+    tet: {
+        tet: true,
+        bg: "#FFC629",
+        ink: "#111111",
+        dots: "rgba(198,32,34,0.28)",
+        heads: ["#FF9DB6", "#FF6A4D"],
+        nameBg: T.TET.red,
+        nameInk: "#FFE9A8",
+        vsBg: T.TET.red,
+        vsInk: "#FFE9A8",
+        star: T.TET.red,
+        headlineInk: T.TET.red,
+    },
 };
 
 // Khung trắng viền đen + bóng cứng
@@ -61,6 +76,11 @@ function drawDecor(ctx, p, christmas) {
         }
     }
     rand();
+    if (p.tet) {
+        T.drawFirecrackers(ctx, 945, 150, { n: 7, size: 46, angle: 4 });
+        T.drawFirecrackers(ctx, 850, 150, { n: 4, size: 38, angle: -5 });
+        return;
+    }
     X.drawStar(ctx, 960, 200, 44, p.star, 0.32);
     X.drawStar(ctx, 110, 900, 30, p.star, 0.32);
     if (christmas) {
@@ -94,7 +114,9 @@ function drawHeader(ctx, view, p, christmas) {
 }
 
 function drawHeadline(ctx, view, p) {
-    const lines = (view.isCombo ? p.headline : p.headlineSingle).split("\n");
+    const lines = p.tet
+        ? [view.tet.headline, view.isCombo ? "LÊN MÂM!" : "ĂN GÌ?"]
+        : (view.isCombo ? p.headline : p.headlineSingle).split("\n");
     ctx.font = K.font(92, "BVP ExtraBold");
     ctx.fillStyle = p.headlineInk || p.ink;
     ctx.textBaseline = "alphabetic";
@@ -118,16 +140,18 @@ function drawCard(ctx, dish, label, x, y, w, h, angle, head, iconColor) {
         K.text(ctx, label, ox + w - 24, oy + headH / 2 + 3, { size: 26, family: "BVP ExtraBold", color: "#111111", align: "right" });
 
         const bodyY = oy + headH + BORDER + 22;
-        const iconSize = Math.min(130, h * 0.32);
-        K.drawIcon(ctx, dish, { x: ox + 22, y: bodyY, size: iconSize, color: iconColor });
-        const maxW = w - 48;
-        const fit = K.fitText(ctx, dish, { maxWidth: maxW, maxLines: 3, maxSize: w > 600 ? 84 : 52, minSize: 30, family: "BVP ExtraBold" });
+        // 1 món (card rộng): icon lớn bên phải, chữ bên trái. Combo: icon nhỏ trên chữ
+        const wide = w > 600;
+        const iconSize = wide ? 230 : Math.min(130, h * 0.32);
+        K.drawIcon(ctx, dish, { x: wide ? ox + w - iconSize - 44 : ox + 22, y: bodyY + (wide ? 10 : 0), size: iconSize, color: iconColor });
+        const maxW = wide ? w - 48 - iconSize - 60 : w - 48;
+        const fit = K.fitText(ctx, dish, { maxWidth: maxW, maxLines: 3, maxSize: wide ? 88 : 52, minSize: 30, family: "BVP ExtraBold" });
         const th = K.blockHeight(fit, 1.04);
-        K.drawLines(ctx, fit, ox + 24, oy + h - 30 - th, { family: "BVP ExtraBold", color: "#111111", lineHeight: 1.04 });
+        K.drawLines(ctx, fit, ox + 24, wide ? bodyY - 22 + (h - headH - BORDER - th) / 2 : oy + h - 30 - th, { family: "BVP ExtraBold", color: "#111111", lineHeight: 1.04 });
     });
 }
 
-function drawFooter(ctx, view, christmas) {
+function drawFooter(ctx, view, christmas, tet) {
     const f = view.footer;
     const y = H - 56 - 86;
     brutalBox(ctx, PAD, y, W - PAD * 2, 86, "#FFFFFF", { shadow: 8, border: 5 });
@@ -137,14 +161,14 @@ function drawFooter(ctx, view, christmas) {
         label = "NGÀY MAI";
         message = f.empty ? f.text : `${f.label} · ${f.text}`;
     } else if (f.kind === "weekend") {
-        label = christmas ? "NOEL" : "CUỐI TUẦN";
-        message = christmas ? "Giáng sinh an lành, cuối tuần vui vẻ!" : f.text;
+        label = tet ? "CHÚC XUÂN" : christmas ? "NOEL" : "CUỐI TUẦN";
+        message = tet ? view.tet.weekend : christmas ? "Giáng sinh an lành, cuối tuần vui vẻ!" : f.text;
     } else {
-        label = "CHÚC";
-        message = christmas ? "Ăn ngon, Giáng sinh vui vẻ!" : "Ăn ngon miệng nhé!";
+        label = tet ? "CHÚC XUÂN" : "CHÚC";
+        message = tet ? view.tet.wish : christmas ? "Ăn ngon, Giáng sinh vui vẻ!" : "Ăn ngon miệng nhé!";
     }
     const labelW = K.measure(ctx, label, 22, "BVP ExtraBold") + 28;
-    ctx.fillStyle = christmas ? X.XMAS.green : "#111111";
+    ctx.fillStyle = tet ? T.TET.red : christmas ? X.XMAS.green : "#111111";
     ctx.fillRect(PAD + 24, y + 24, labelW, 40);
     K.text(ctx, label, PAD + 38, y + 45, { size: 22, family: "BVP ExtraBold", color: "#FFFFFF" });
     const x = PAD + 24 + labelW + 20;
@@ -154,14 +178,14 @@ function drawFooter(ctx, view, christmas) {
 
 async function draw(ctx, view, { theme }) {
     const christmas = theme === "christmas";
-    const p = PALETTES[christmas ? "christmas" : "default"];
+    const p = PALETTES[theme] || PALETTES.default;
     ctx.fillStyle = p.bg;
     ctx.fillRect(0, 0, W, H);
     drawDecor(ctx, p, christmas);
     drawHeader(ctx, view, p, christmas);
     drawHeadline(ctx, view, p);
 
-    const iconColors = christmas ? [X.XMAS.green, X.XMAS.redDark] : ["#111111", "#111111"];
+    const iconColors = p.tet ? ["#C23B62", T.TET.red] : christmas ? [X.XMAS.green, X.XMAS.redDark] : ["#111111", "#111111"];
     if (view.isCombo) {
         drawCard(ctx, view.dishes[0], "01", PAD, 410, 430, 400, -2, p.heads[0], iconColors[0]);
         drawCard(ctx, view.dishes[1], "02", 590, 450, 430, 400, 2, p.heads[1], iconColors[1]);
@@ -175,7 +199,12 @@ async function draw(ctx, view, { theme }) {
     }
     if (christmas) X.drawHolly(ctx, view.isCombo ? 470 : 1000, view.isCombo ? 410 : 420, 110, { angle: 18 });
 
-    drawFooter(ctx, view, christmas);
+    if (p.tet) {
+        T.drawSprig(ctx, view.isCombo ? 270 : 540, 412, 130, { angle: -6 });
+        T.drawSprig(ctx, view.isCombo ? 1010 : 976, view.isCombo ? 850 : 806, 120, { angle: 150 });
+    }
+
+    drawFooter(ctx, view, christmas, p.tet);
 }
 
 module.exports = { id: "brutal", title: "Neo-Brutal Lunch Fight", width: W, height: H, draw };
