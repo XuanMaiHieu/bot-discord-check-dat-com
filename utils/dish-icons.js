@@ -278,7 +278,7 @@ const RULES = [
     ["burger", ["hamburger", "burger"]],
     ["bread", ["bánh mì"]],
     ["sticky_rice", ["xôi"]],
-    ["shrimp", ["tôm"]],
+    ["shrimp", ["tôm", "tép"]],
     ["crab", ["cua", "ghẹ"]],
     ["squid", ["mực"]],
     ["fish", ["cá"]],

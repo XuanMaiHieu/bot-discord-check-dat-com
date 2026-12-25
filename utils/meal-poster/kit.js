@@ -238,7 +238,55 @@ function drawIcon(ctx, dish, { x, y, size, color, lineWidth } = {}) {
     strokeCircle(ctx, x + size / 2, y + size / 2, size * 0.36, color, Math.max(2, size / 18));
 }
 
+// ---------- Món ăn kèm (món chung trong ngày) ----------
+
+// Cỡ chữ chung để mọi tên món ăn kèm đều vừa ô (các ô cùng 1 cỡ cho đều mắt)
+function fitSides(ctx, sides, { maxWidth, maxLines, maxSize, minSize, family }) {
+    const size = Math.min(...sides.map((s) => fitText(ctx, s.name, { maxWidth, maxLines, maxSize, minSize, family, step: 1 }).size));
+    return sides.map((s) => fitText(ctx, s.name, { maxWidth, maxLines, maxSize: size, minSize: size, family }));
+}
+
+/** Lưới món ăn kèm: icon bên trái, tên bên phải, căn giữa từng ô theo chiều dọc */
+function drawSideGrid(ctx, sides, { x, y, w, h, cols = 2, gap = 24, icon = 40, maxSize = 26, minSize = 16, family = "BVP Bold", color, iconColor }) {
+    const rows = Math.ceil(sides.length / cols);
+    const cellW = (w - gap * (cols - 1)) / cols;
+    const cellH = h / rows;
+    const textX = icon ? icon + 12 : 0;
+    // Chọn 1 dòng hay 2 dòng, bên nào cho chữ to hơn mà vẫn nằm gọn trong ô
+    const opts = { maxWidth: cellW - textX, minSize, family };
+    const one = fitSides(ctx, sides, { ...opts, maxLines: 1, maxSize: Math.max(minSize, Math.min(maxSize, Math.floor(cellH * 0.7))) });
+    const two = fitSides(ctx, sides, { ...opts, maxLines: 2, maxSize: Math.max(minSize, Math.min(maxSize, Math.floor(cellH * 0.33))) });
+    const cut = (fits) => fits.some((f) => f.lines.some((l) => l.endsWith("…")));
+    const fits = two[0].size > one[0].size || (cut(one) && !cut(two)) ? two : one;
+    sides.forEach((side, i) => {
+        const cx = x + (i % cols) * (cellW + gap);
+        const cy = y + Math.floor(i / cols) * cellH + cellH / 2;
+        if (icon) drawIcon(ctx, side.name, { x: cx, y: cy - icon / 2, size: icon, color: iconColor || color });
+        drawLines(ctx, fits[i], cx + textX, cy - blockHeight(fits[i], 1.12) / 2, { family, color });
+    });
+}
+
+/** Dãy ô món ăn kèm: icon trên, tên dưới căn giữa. boxes = [{ x, y, w, h }] theo thứ tự món */
+function drawSideCells(ctx, sides, boxes, { icon = 56, pad = 10, gap = 8, maxLines = 2, maxSize = 24, minSize = 15, family = "BVP Bold", color, iconColor }) {
+    const fits = fitSides(ctx, sides, { maxWidth: Math.min(...boxes.map((b) => b.w)) - pad * 2, maxLines, maxSize, minSize, family });
+    const textH = Math.max(...fits.map((f) => blockHeight(f, 1.12)));
+    sides.forEach((side, i) => {
+        const b = boxes[i];
+        const top = b.y + (b.h - icon - gap - textH) / 2;
+        drawIcon(ctx, side.name, { x: b.x + (b.w - icon) / 2, y: top, size: icon, color: b.iconColor || iconColor || color });
+        drawLines(ctx, fits[i], b.x + b.w / 2, top + icon + gap + (textH - blockHeight(fits[i], 1.12)) / 2, { family, color: b.color || color, align: "center" });
+    });
+}
+
+/** Chia 1 hàng thành n ô bằng nhau */
+function splitRow(n, x, y, w, h, gap) {
+    const cw = (w - gap * (n - 1)) / n;
+    return Array.from({ length: n }, (_, i) => ({ x: x + i * (cw + gap), y, w: cw, h }));
+}
+
 // ---------- View ----------
+
+const MAX_SIDES = 6;
 
 function splitDishes(dishText) {
     const parts = dishText
@@ -261,9 +309,9 @@ function capitalize(value) {
 
 /**
  * Chuẩn bị dữ liệu cho layout.
- * @param {object} job - { dish, name, date, tomorrow: {date, value}|null, weekendGreeting }
+ * @param {object} job - { dish, name, date, sides: [{role, name}], tomorrow: {date, value}|null, weekendGreeting }
  */
-function buildView({ dish, name, date, tomorrow = null, weekendGreeting = false }) {
+function buildView({ dish, name, date, sides = [], tomorrow = null, weekendGreeting = false }) {
     const dishText = formatDishText(dish);
     const dishes = splitDishes(dishText).map(capitalize);
     const fullName = String(name ?? "").trim();
@@ -289,6 +337,8 @@ function buildView({ dish, name, date, tomorrow = null, weekendGreeting = false 
         dishText: dishes.join(" + "),
         dishes,
         isCombo: dishes.length > 1,
+        // Món chung ăn kèm, chỉ vẽ khi 1 món (combo 2 món đã kín chỗ, thẻ sẽ ghi chữ dưới ảnh)
+        sides: dishes.length > 1 ? [] : (sides || []).slice(0, MAX_SIDES).map((s) => ({ ...s, name: capitalize(s.name) })),
         name: fullName,
         firstName: nameWords[nameWords.length - 1] || fullName,
         date,
@@ -325,6 +375,10 @@ module.exports = {
     loadEmojiImage,
     seededRandom,
     hashString,
+    drawSideGrid,
+    drawSideCells,
+    splitRow,
+    fitSides,
     buildView,
     splitDishes,
 };

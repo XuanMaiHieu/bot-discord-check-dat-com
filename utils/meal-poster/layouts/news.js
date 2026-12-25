@@ -122,7 +122,7 @@ function drawHeadline(ctx, view, p, top) {
             }
         });
     } else {
-        const fit = K.fitText(ctx, pf(view.dishes[0]), { maxWidth, maxLines: 3, maxSize: 110, minSize: 56, family: "PF Black" });
+        const fit = K.fitText(ctx, pf(view.dishes[0]), { maxWidth, maxLines: view.sides.length ? 2 : 3, maxSize: 110, minSize: view.sides.length ? 44 : 56, family: "PF Black" });
         fit.lines.forEach((l, j) => K.text(ctx, l, W / 2, y + fit.size * 0.55 + j * fit.size * 1.18, { size: fit.size, family: "PF Black", color: p.ink, align: "center" }));
         y += K.blockHeight(fit, 1.18) + 8;
     }
@@ -152,7 +152,14 @@ function drawPhoto(ctx, dish, x, y, w, h, p, iconColor, index = 0) {
 function drawNote(ctx, view, x, y, w, h, p, christmas) {
     ctx.fillStyle = p.noteBg;
     ctx.fillRect(x, y, w, h - 40);
-    K.text(ctx, p.tet ? "LỜI CHÚC XUÂN" : christmas ? "LỜI CHÚC NOEL" : "LỜI NHẮN HÔM NAY", x + 24, y + 36, { size: 15, family: "BVP ExtraBold", color: p.noteInk, letterSpacing: 2 });
+    if (view.sides.length) {
+        const lineH = Math.min(74, (h - 40 - 72) / view.sides.length);
+        const listTop = y + 58 + (h - 40 - 72 - lineH * view.sides.length) / 2;
+        for (let i = 1; i < view.sides.length; i++) K.line(ctx, x + 24, listTop + i * lineH, x + w - 24, listTop + i * lineH, "rgba(255,255,255,0.28)", 1.5);
+        K.drawSideGrid(ctx, view.sides.map((s) => ({ ...s, name: pf(s.name) })), { x: x + 24, y: listTop, w: w - 48, h: lineH * view.sides.length, cols: 1, icon: Math.min(46, lineH - 12), maxSize: 28, family: "PF Black", color: p.noteInk });
+    }
+    K.text(ctx, view.sides.length ? "CÙNG LÊN MÂM" : p.tet ? "LỜI CHÚC XUÂN" : christmas ? "LỜI CHÚC NOEL" : "LỜI NHẮN HÔM NAY", x + 24, y + 36, { size: 15, family: "BVP ExtraBold", color: p.noteInk, letterSpacing: 2 });
+    if (view.sides.length) return;
     const fit = K.fitText(ctx, p.tet ? view.tet.short : (christmas ? NOTES.christmas : NOTES.default)[view.weekday], { maxWidth: w - 48, maxLines: 3, maxSize: 40, minSize: 24, family: "PF Black" });
     K.drawLines(ctx, fit, x + 24, y + 62, { family: "PF Black", color: p.noteInk, lineHeight: 1.1 });
     if (christmas) X.drawSnowflake(ctx, x + w - 46, y + h - 86, 44, "rgba(255,246,229,0.5)");

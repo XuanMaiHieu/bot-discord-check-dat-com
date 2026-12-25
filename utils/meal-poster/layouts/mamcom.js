@@ -1071,7 +1071,31 @@ function drawHerbGarnish(ctx, cx, cy) {
 
 // ---------- Trang trí theo theme ----------
 
-function drawThemeDecor(ctx, theme, p) {
+// Bát món ăn kèm đặt quanh mâm (nửa đầu bên trái, nửa sau bên phải)
+function drawSideBowls(ctx, sides, p) {
+    const half = Math.ceil(sides.length / 2);
+    const r = half > 2 ? 94 : 112;
+    const step = half > 2 ? 200 : 260;
+    const boxes = [];
+    [[154, half], [W - 154, sides.length - half]].forEach(([cx, n]) => {
+        for (let i = 0; i < n; i++) {
+            const cy = 610 + (i - (n - 1) / 2) * step;
+            K.withShadow(ctx, { color: "rgba(0, 0, 0, 0.38)", blur: 24, y: 10 }, () => K.fillCircle(ctx, cx, cy, r, p.saucerBg));
+            K.strokeCircle(ctx, cx, cy, r - 3, p.saucerRing, 5);
+            K.strokeCircle(ctx, cx, cy, r - 13, "rgba(180, 155, 115, 0.35)", 1.5);
+            const w = r * 1.56;
+            boxes.push({ x: cx - w / 2, y: cy - r + 14, w, h: r * 2 - 32 });
+        }
+    });
+    K.drawSideCells(ctx, sides, boxes, { icon: r * 0.56, pad: 2, gap: 6, maxLines: 3, maxSize: 25, minSize: 16, family: "BVP ExtraBold", color: p.dishInk, iconColor: p.iconColor });
+}
+
+function drawThemeDecor(ctx, theme, p, withSides = false) {
+    if (withSides && theme !== "christmas") {
+        // Chỗ 2 bên mâm dành cho bát món ăn kèm, chỉ giữ hoa 2 góc trên
+        for (const side of ["left", "right"]) (theme === "tet" ? drawTetCornerBranch : drawDefaultCornerSprig)(ctx, side);
+        return;
+    }
     if (theme === "tet") {
         drawTetCornerBranch(ctx, "left");
         drawTetCornerBranch(ctx, "right");
@@ -1095,6 +1119,7 @@ function drawThemeDecor(ctx, theme, p) {
         X.drawHolly(ctx, 92, 74, 78, { angle: -34, leaf: "#2F965D" });
         X.drawHolly(ctx, W - 92, 74, 78, { angle: 34, leaf: "#2F965D" });
 
+        if (withSides) return;
         // Kẹo gậy bên trái, đũa tiệc bên phải
         X.drawCandyCane(ctx, 84, 646, 158, { angle: -12 });
         X.drawStar(ctx, 108, 456, 10, X.XMAS.gold);
@@ -1229,7 +1254,7 @@ function drawTrayContent(ctx, view, p) {
         });
 
         const fit = K.fitText(ctx, dish, {
-            maxWidth: 452,
+            maxWidth: view.sides.length ? 410 : 452,
             maxLines: 3,
             maxSize: 80,
             minSize: 38,
@@ -1409,11 +1434,12 @@ async function draw(ctx, view, { theme = "default" } = {}) {
 
     drawBackground(ctx, activeTheme, p);
     drawFrame(ctx, activeTheme, p);
-    drawThemeDecor(ctx, activeTheme, p);
+    drawThemeDecor(ctx, activeTheme, p, view.sides.length > 0);
     drawTray(ctx, activeTheme, p);
     drawHeader(ctx, view, activeTheme, p);
     drawTopRimEmblem(ctx, view, activeTheme, p);
     drawTrayContent(ctx, view, p);
+    if (view.sides.length) drawSideBowls(ctx, view.sides, p);
     drawFooter(ctx, view, activeTheme, p);
 }
 

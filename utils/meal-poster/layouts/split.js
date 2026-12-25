@@ -65,7 +65,7 @@ function toast(ctx, view, christmas, tet) {
 }
 
 // 1 nửa (hoặc cả khung nếu món lẻ). align: "left" | "right"
-function panel(ctx, dish, index, x, w, c, align, bottomLimit, single, christmas) {
+function panel(ctx, dish, index, x, w, c, align, bottomLimit, single, sides = []) {
     ctx.fillStyle = c.bg;
     ctx.fillRect(x, 0, w, H);
     const padIn = single ? PAD : 56;
@@ -82,13 +82,22 @@ function panel(ctx, dish, index, x, w, c, align, bottomLimit, single, christmas)
         letterSpacing: single ? 3 : 0,
     });
 
-    const iconSize = single ? 350 : 230;
+    const compact = sides.length > 0;
+    const iconSize = compact ? 240 : single ? 350 : 230;
     const iconX = single ? x + (w - iconSize) / 2 : align === "left" ? left : right - iconSize;
     const iconY = single ? 262 : 300;
     K.drawIcon(ctx, dish, { x: iconX, y: iconY, size: iconSize, color: c.ink, lineWidth: 2.6 });
 
-    const fit = K.fitText(ctx, dish, { maxWidth: innerW, maxLines: single ? 2 : 3, maxSize: single ? 104 : 72, minSize: 40, family: "BVP ExtraBold" });
+    const fit = K.fitText(ctx, dish, { maxWidth: innerW, maxLines: single ? 2 : 3, maxSize: compact ? 92 : single ? 104 : 72, minSize: 40, family: "BVP ExtraBold" });
     const textH = K.blockHeight(fit, 1.05);
+    if (compact) {
+        // Dải món ăn kèm dưới tên món
+        const h = 150;
+        const boxes = K.splitRow(sides.length, PAD, bottomLimit - h + 14, W - PAD * 2, h, 16);
+        for (const b of boxes) K.fillRoundRect(ctx, b.x, b.y, b.w, b.h, 26, "rgba(255,255,255,0.24)");
+        K.drawSideCells(ctx, sides, boxes, { icon: 58, maxSize: 24, color: c.ink });
+        bottomLimit -= h + 16;
+    }
     const textX = single ? x + w / 2 : edge;
     K.drawLines(ctx, fit, textX, bottomLimit - textH, { family: "BVP ExtraBold", color: c.ink, align: single ? "center" : align, lineHeight: 1.05 });
 }
@@ -122,10 +131,10 @@ async function draw(ctx, view, { theme }) {
     const bottomLimit = H - PAD - 116 - 44;
 
     if (single) {
-        panel(ctx, view.dishes[0], 0, 0, W, pair[view.weekday % 2], "left", bottomLimit, true, christmas);
+        panel(ctx, view.dishes[0], 0, 0, W, pair[view.weekday % 2], "left", bottomLimit, true, view.sides);
     } else {
-        panel(ctx, view.dishes[0], 0, 0, HALF, pair[0], "left", bottomLimit, false, christmas);
-        panel(ctx, view.dishes[1], 1, HALF, HALF, pair[1], "right", bottomLimit, false, christmas);
+        panel(ctx, view.dishes[0], 0, 0, HALF, pair[0], "left", bottomLimit, false);
+        panel(ctx, view.dishes[1], 1, HALF, HALF, pair[1], "right", bottomLimit, false);
     }
 
     if (christmas) {

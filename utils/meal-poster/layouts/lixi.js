@@ -209,7 +209,7 @@ function drawCard(ctx, view, p, christmas) {
     if (p.tet) K.text(ctx, view.tet.short, CX, CARD_TOP + 146, { size: 20, family: "BVP SemiBold", color: p.muted, align: "center" });
 
     const top = CARD_TOP + (p.tet ? 172 : 142);
-    const bottom = E_TOP - 10;
+    let bottom = E_TOP - 10;
     const maxWidth = CARD_W - 96;
     const colors = p.tet ? [T.TET.red, "#B86A00"] : christmas ? [X.XMAS.green, X.XMAS.red] : [p.accent, "#2F6690"];
     if (view.isCombo) {
@@ -235,12 +235,20 @@ function drawCard(ctx, view, p, christmas) {
             }
         });
     } else {
-        const icon = 150;
-        const fit = K.fitText(ctx, view.dishes[0], { maxWidth, maxLines: 2, maxSize: 82, minSize: 40, family: "BVP ExtraBold" });
+        const compact = view.sides.length > 0;
+        if (compact) {
+            const sidesH = Math.ceil(view.sides.length / 2) * 58;
+            bottom -= sidesH + 26;
+            K.line(ctx, CARD_X + 48, bottom + 14, W - CARD_X - 48, bottom + 14, p.cardLine, 2);
+            K.drawSideGrid(ctx, view.sides, { x: CARD_X + 48, y: bottom + 22, w: maxWidth, h: sidesH, icon: 40, maxSize: 25, color: p.ink, iconColor: p.accent });
+        }
+        const icon = compact ? 96 : 150;
+        const fit = K.fitText(ctx, view.dishes[0], { maxWidth, maxLines: 2, maxSize: compact ? 62 : 82, minSize: 36, family: "BVP ExtraBold" });
         const textH = K.blockHeight(fit, 1.12);
-        const y = top + (bottom - top - icon - 26 - textH) / 2;
+        const gap = compact ? 10 : 26;
+        const y = top + (bottom - top - icon - gap - textH) / 2;
         K.drawIcon(ctx, view.dishes[0], { x: CX - icon / 2, y, size: icon, color: colors[0] });
-        K.drawLines(ctx, fit, CX, y + icon + 26, { family: "BVP ExtraBold", color: p.ink, align: "center", lineHeight: 1.12 });
+        K.drawLines(ctx, fit, CX, y + icon + gap, { family: "BVP ExtraBold", color: p.ink, align: "center", lineHeight: 1.12 });
     }
 }
 

@@ -1,8 +1,9 @@
 const cron = require("node-cron");
 const { readCurrentSheet } = require("../utils/google-sheets");
 const { findNameInRows, findDateColumn, getMealAt, isEmptyMeal } = require("../utils/meal-sheet");
+const { loadMenu, getMenuForDate } = require("../utils/menu-sheet");
 const { loadRecipients } = require("../utils/users");
-const { addDays, formatDayMonth, getWeekRange } = require("../utils/workdays");
+const { addDays, formatDayMonth, formatShortDay, getWeekRange } = require("../utils/workdays");
 
 // Người nhận nhắc đặt cơm thứ 2. Tắt riêng cho ai thì đặt
 // "order_reminder": false (thiếu trường này thì vẫn nhắc)
@@ -31,6 +32,15 @@ function checkUserWeekEmpty(rows, userName, weekDates) {
     return { allEmpty: columns.every((index) => isEmptyMeal(getMealAt(rows, found.row, index))) };
 }
 
+// Danh sách món được chọn từng ngày, "" nếu sheet chưa có thực đơn tuần này
+function describeWeekChoices(menu, weekDates) {
+    const lines = weekDates
+        .map((date) => ({ date, choices: getMenuForDate(menu, date)?.choices || [] }))
+        .filter((d) => d.choices.length > 0)
+        .map((d) => `**${formatShortDay(d.date)}** · ${d.choices.join(" / ")}`);
+    return lines.length ? `\n📋 **Thực đơn để chọn:**\n${lines.join("\n")}\n` : "";
+}
+
 // 8h sáng Thứ 2: DM nhắc những ai chưa đăng ký cơm ngày nào trong tuần
 async function runWeeklyEmptyReminder(client) {
     const users = loadReminderUsers();
@@ -45,6 +55,7 @@ async function runWeeklyEmptyReminder(client) {
     const weekDates = getWorkWeekDates();
     const range = `${formatDayMonth(weekDates[0])} - ${formatDayMonth(weekDates[4])}`;
     const sheetLink = `https://docs.google.com/spreadsheets/d/${process.env.SHEET_ID}/edit?gid=${process.env.G_SHEET_ID}`;
+    const choicesText = describeWeekChoices(await loadMenu(), weekDates);
     let reminded = 0;
 
     for (const user of users) {
@@ -57,6 +68,7 @@ async function runWeeklyEmptyReminder(client) {
                 `🍽️ **Nhắc đặt cơm tuần này**\n\n` +
                     `Chào ${user.name}, mình thấy bạn chưa đăng ký cơm trưa cho cả tuần này (${range}).\n` +
                     `Vui lòng vào sheet đăng ký cơm trưa để điền món ăn nhé!\n` +
+                    `${choicesText}` +
                     `🔗 ${sheetLink}`
             );
             reminded++;
@@ -87,4 +99,5 @@ module.exports = {
     runWeeklyEmptyReminder,
     checkUserWeekEmpty,
     getWorkWeekDates,
+    describeWeekChoices,
 };

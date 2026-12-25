@@ -86,7 +86,7 @@ function drawNewYearNight(ctx) {
     T.drawCloud(ctx, 150, H + 4, 400, { color: "#F3C45E", fill: "#5A1740", lineWidth: 5 });
 }
 
-function drawBackground(ctx, p, christmas) {
+function drawBackground(ctx, p, christmas, compact) {
     ctx.fillStyle = p.bg;
     ctx.fillRect(0, 0, W, H);
     if (p.tet) {
@@ -95,7 +95,7 @@ function drawBackground(ctx, p, christmas) {
     }
     K.fillCircle(ctx, W + 90, 110, 230, p.blobBig);
     K.fillCircle(ctx, W - 210, 250, 90, p.blobSmall);
-    K.strokeCircle(ctx, 100, H + 60, 230, p.ring, 60);
+    K.strokeCircle(ctx, 100, H + (compact ? 170 : 60), 230, p.ring, 60); // có món ăn kèm thì hạ vòng xuống, tránh đè chữ
 
     if (christmas) {
         X.drawSnowfall(ctx, W, H, { count: 70, seed: "wrapped", color: "rgba(255,255,255,0.35)" });
@@ -131,13 +131,13 @@ function drawIntro(ctx, view, p, top) {
 
 // Capsule nghiêng: icon tròn bên trái, số thứ tự + tên món bên phải.
 // Tên dài thì capsule tự cao lên (tối đa 2-3 dòng)
-function capsuleLayout(ctx, dish, w, single) {
+function capsuleLayout(ctx, dish, w, single, compact = false) {
     const iconD = single ? 120 : 96;
     const textW = w - 40 - iconD - 26 - 50;
     const fit = K.fitText(ctx, dish, {
         maxWidth: textW,
-        maxLines: single ? 3 : 2,
-        maxSize: single ? 76 : 60,
+        maxLines: single && !compact ? 3 : 2,
+        maxSize: compact ? 64 : single ? 76 : 60,
         minSize: single ? 40 : 34,
         family: "BVP ExtraBold",
     });
@@ -167,6 +167,20 @@ function drawCapsule(ctx, { cx, cy, w, angle, c, dish, label, layout }) {
     });
 }
 
+// Món ăn kèm: các viên nhỏ 2 cột, viền sáng trên nền tối
+function drawSidePills(ctx, sides, p, top) {
+    const gap = 16;
+    const w = (W - PAD * 2 - gap) / 2;
+    sides.forEach((_, i) => {
+        const x = PAD + (i % 2) * (w + gap);
+        const y = top + Math.floor(i / 2) * 78;
+        K.fillRoundRect(ctx, x, y, w, 64, 32, "rgba(255,255,255,0.14)");
+        K.strokeRoundRect(ctx, x, y, w, 64, 32, "rgba(255,255,255,0.35)", 2);
+    });
+    const rows = Math.ceil(sides.length / 2);
+    K.drawSideGrid(ctx, sides, { x: PAD + 22, y: top - 7, w: W - PAD * 2 - 40, h: rows * 78, gap: gap + 40, icon: 42, maxSize: 25, color: p.ink });
+}
+
 function drawFooter(ctx, view, p, christmas) {
     const f = view.footer;
     const right = W - PAD;
@@ -194,18 +208,20 @@ function drawFooter(ctx, view, p, christmas) {
 async function draw(ctx, view, { theme }) {
     const christmas = theme === "christmas";
     const p = PALETTES[theme] || PALETTES.default;
-    drawBackground(ctx, p, christmas);
+    drawBackground(ctx, p, christmas, view.sides.length > 0);
     drawHeader(ctx, view, p);
 
-    const introBottom = drawIntro(ctx, view, p, 300);
+    const introBottom = drawIntro(ctx, view, p, view.sides.length ? 262 : 300);
     const footerTop = drawFooter(ctx, view, p, christmas);
 
     // Vùng capsule: giữa phần giới thiệu và footer
     const zoneTop = introBottom + 30;
-    const zoneBottom = footerTop - 20;
+    const sidesH = Math.ceil(view.sides.length / 2) * 78;
+    const zoneBottom = footerTop - 20 - (sidesH && sidesH + 24);
     const capW = 720;
     if (view.dishes.length === 1) {
-        const layout = capsuleLayout(ctx, view.dishes[0], capW + 20, true);
+        const layout = capsuleLayout(ctx, view.dishes[0], capW + 20, true, sidesH > 0);
+        if (sidesH) drawSidePills(ctx, view.sides, p, zoneBottom + 24);
         const cy = Math.min((zoneTop + zoneBottom) / 2, zoneBottom - layout.h / 2 - 20);
         drawCapsule(ctx, { cx: W / 2, cy, w: capW + 20, angle: -3, c: p.capsules[0], dish: view.dishes[0], label: p.tet ? "LỘC HÔM NAY" : christmas ? "MÓN QUÀ" : "MÓN", layout });
     } else {

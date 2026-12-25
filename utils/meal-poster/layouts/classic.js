@@ -7,7 +7,7 @@
 const { WEEKDAY_SHORT, formatDayMonth } = require("../../workdays");
 const { getDishEmoji } = require("../../dish-emoji");
 const { WEEKEND_GREETING } = require("../../meal-card");
-const { fitText, truncateToWidth, loadEmojiImage } = require("../kit");
+const { fitText, truncateToWidth, loadEmojiImage, drawSideGrid } = require("../kit");
 const X = require("../christmas");
 const T = require("../../tet/decor");
 
@@ -93,13 +93,13 @@ function drawHeader(ctx, view, christmas, tet) {
     ctx.fillText(dayText, PADDING_LEFT + labelWidth + 64, top + 26);
 }
 
-function drawDish(ctx, dish, christmas) {
+function drawDish(ctx, dish, christmas, compact = false) {
     // 1 dòng tối đa 104px; cần 2 dòng thì tối đa 80px để không đè tên người.
     // Khối chữ căn giữa theo chiều dọc trong vùng 118..350
     const family = "BVP ExtraBold";
-    let fit = fitText(ctx, dish, { maxWidth: DISH_MAX_WIDTH, maxLines: 1, maxSize: 104, minSize: 72, family, step: 4 });
+    let fit = fitText(ctx, dish, { maxWidth: DISH_MAX_WIDTH, maxLines: 1, maxSize: compact ? 92 : 104, minSize: compact ? 64 : 72, family, step: 4 });
     if (ctx.measureText(fit.lines[0]).width > DISH_MAX_WIDTH || fit.lines[0].endsWith("…")) {
-        fit = fitText(ctx, dish, { maxWidth: DISH_MAX_WIDTH, maxLines: 2, maxSize: 80, minSize: 44, family, step: 4 });
+        fit = fitText(ctx, dish, { maxWidth: DISH_MAX_WIDTH, maxLines: 2, maxSize: compact ? 66 : 80, minSize: 44, family, step: 4 });
     }
 
     ctx.font = `${fit.size}px "${family}"`;
@@ -112,7 +112,7 @@ function drawDish(ctx, dish, christmas) {
     const top = christmas ? 128 : 118;
     const lineHeight = fit.size * 1.15;
     const blockHeight = fit.size + (fit.lines.length - 1) * lineHeight;
-    const firstBaseline = top + (232 - blockHeight) / 2 + fit.size * 0.92;
+    const firstBaseline = top + ((compact ? 160 : 232) - blockHeight) / 2 + fit.size * 0.92;
     fit.lines.forEach((line, i) => {
         ctx.fillText(line, PADDING_LEFT - 2, firstBaseline + i * lineHeight);
     });
@@ -122,11 +122,18 @@ function drawDish(ctx, dish, christmas) {
     ctx.shadowOffsetY = 0;
 }
 
-function drawName(ctx, name) {
+// Món ăn kèm: 1-2 dòng dưới tên món
+function drawSides(ctx, sides, christmas) {
+    const top = christmas ? 296 : 288;
+    const cols = sides.length > 4 ? 3 : 2;
+    drawSideGrid(ctx, sides, { x: PADDING_LEFT, y: top, w: 700, h: 88, cols, icon: 34, maxSize: 26, color: "#fff" });
+}
+
+function drawName(ctx, name, compact = false) {
     ctx.font = '32px "BVP Medium"';
     ctx.fillStyle = "rgba(255,255,255,0.88)";
     ctx.textBaseline = "middle";
-    ctx.fillText(truncateToWidth(ctx, name, DISH_MAX_WIDTH), PADDING_LEFT, 392);
+    ctx.fillText(truncateToWidth(ctx, name, DISH_MAX_WIDTH), PADDING_LEFT, compact ? 405 : 392);
 }
 
 async function drawDishEmoji(ctx, dish, christmas) {
@@ -214,8 +221,9 @@ async function draw(ctx, view, { theme }) {
         X.drawStringLights(ctx, -20, 14, WIDTH + 20, 14, { sag: 26, count: 18, wire: "rgba(0,0,0,0.35)", bulb: 8 });
     }
     drawHeader(ctx, view, christmas, tet);
-    drawDish(ctx, view.dishText, christmas);
-    drawName(ctx, view.name);
+    drawDish(ctx, view.dishText, christmas, view.sides.length > 0);
+    if (view.sides.length) drawSides(ctx, view.sides, christmas);
+    drawName(ctx, view.name, view.sides.length > 0);
     if (view.footer.kind === "tomorrow") await drawTomorrow(ctx, view.footer);
     else if (view.footer.kind === "weekend") await drawWeekendGreeting(ctx, christmas, tet ? view.tet.weekend : null);
 }

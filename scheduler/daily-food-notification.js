@@ -12,6 +12,7 @@ const {
     getMealAt,
     isEmptyMeal,
 } = require("../utils/meal-sheet");
+const { loadMenu, getSides } = require("../utils/menu-sheet");
 const { AttachmentBuilder } = require("discord.js");
 const { buildDailyMealCard } = require("../utils/meal-card");
 const { sendCardToUser } = require("../utils/card-message");
@@ -108,6 +109,9 @@ async function runDailyFoodNotification(
     // Thứ 6 mà thứ 7 không có cơm: thay dòng "Ngày mai" bằng lời chúc cuối tuần
     const weekendGreeting = date.getDay() === 5 && tomorrowColumn === -1;
 
+    // Món chung trong ngày (tab "Thực đơn"), không có thì card như bình thường
+    const menu = await loadMenu();
+
     const recipients = isTest
         ? recipientsFromIds(targetUserIds)
         : loadUsersFromFile();
@@ -155,6 +159,7 @@ async function runDailyFoodNotification(
                 name: nameResult.name || user.name,
                 date,
                 food,
+                sides: getSides(menu, date, food),
                 tomorrow:
                     tomorrowColumn === -1
                         ? null
@@ -173,6 +178,7 @@ async function runDailyFoodNotification(
         posters = await renderPostersInChildProcess(
             deliveries.map(({ meal }) => ({
                 dish: meal.food,
+                sides: meal.sides,
                 name: meal.name,
                 date: meal.date,
                 tomorrow: meal.tomorrow,

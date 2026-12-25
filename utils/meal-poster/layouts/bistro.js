@@ -48,7 +48,7 @@ function dishBlock(ctx, view, p, top, bottom) {
     const blocks = [];
     if (view.dishes.length === 1) {
         blocks.push({ kind: "kicker", text: "Món đặc biệt hôm nay", size: 28, h: 50 });
-        const fit = K.fitText(ctx, view.dishes[0], { maxWidth: CONTENT_W, maxLines: 3, maxSize: 104, minSize: 52, family: "PF Black" });
+        const fit = K.fitText(ctx, view.dishes[0], { maxWidth: CONTENT_W, maxLines: view.sides.length ? 2 : 3, maxSize: view.sides.length ? 88 : 104, minSize: view.sides.length ? 40 : 52, family: "PF Black" });
         blocks.push({ kind: "dish", fit, h: K.blockHeight(fit, 1.05) });
     } else {
         view.dishes.forEach((dish, i) => {
@@ -69,6 +69,18 @@ function dishBlock(ctx, view, p, top, bottom) {
         }
         y += b.h;
     }
+}
+
+// Món ăn kèm kiểu thực đơn nhà hàng: tên món căn giữa, xếp dòng
+function sideMenu(ctx, view, p, top, bottom) {
+    const cx = W / 2;
+    const n = view.sides.length;
+    K.text(ctx, "dùng kèm", cx, top + 16, { size: 25, family: "PF BoldItalic", color: p.accent, align: "center" });
+    const w = K.measure(ctx, "dùng kèm", 25, "PF BoldItalic") / 2 + 20;
+    for (const d of [-1, 1]) K.line(ctx, cx + d * w, top + 18, cx + d * (w + 110), top + 18, p.rule, 1.5);
+    const lineH = Math.min(42, (bottom - top - 42) / n);
+    const fits = K.fitSides(ctx, view.sides, { maxWidth: CONTENT_W, maxLines: 1, maxSize: Math.min(30, lineH * 0.76), minSize: 18, family: "PF BoldItalic" });
+    fits.forEach((fit, i) => K.text(ctx, fit.lines[0], cx, top + 42 + lineH * (i + 0.5), { size: fit.size, family: "PF BoldItalic", color: p.ink, align: "center" }));
 }
 
 function footer(ctx, view, p, christmas) {
@@ -147,7 +159,8 @@ async function draw(ctx, view, { theme }) {
     }
     ornament(ctx, cx, view.isMakeup ? 246 : 226, p.accent);
 
-    dishBlock(ctx, view, p, 256, 706);
+    dishBlock(ctx, view, p, 256, view.sides.length ? 502 : 706);
+    if (view.sides.length) sideMenu(ctx, view, p, 516, 712);
 
     K.text(ctx, p.tet ? `Xuân ${view.tet.yearName} · mời` : christmas ? "Món quà trưa dành cho" : "Dành riêng cho", cx, 752, { size: 20, family: "BVP Medium", color: p.muted, align: "center" });
     K.text(ctx, view.name, cx, 794, { size: 34, family: "PF BoldItalic", color: p.ink, align: "center", maxWidth: CONTENT_W });

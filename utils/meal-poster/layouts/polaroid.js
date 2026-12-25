@@ -175,6 +175,25 @@ function drawNote(ctx, view, p, christmas) {
     });
 }
 
+// Tờ giấy kẻ ngang ghi món ăn kèm, dán cạnh tấm ảnh
+function drawSideList(ctx, sides, p, tape) {
+    const w = 400;
+    const rowH = Math.min(92, 400 / sides.length);
+    const h = 104 + rowH * sides.length + 24;
+    K.rotated(ctx, W - 50 - w / 2, 250 + h / 2, 3, () => {
+        const x = -w / 2;
+        const y = -h / 2;
+        K.withShadow(ctx, { color: "rgba(42,38,34,0.2)", blur: 24, y: 14 }, () => {
+            ctx.fillStyle = "#FFFDF5";
+            ctx.fillRect(x, y, w, h);
+        });
+        K.text(ctx, "Ăn kèm", x + 32, y + 62, { size: 38, family: "PF BlackItalic", color: "#2A2622" });
+        for (let i = 0; i <= sides.length; i++) K.line(ctx, x + 24, y + 98 + i * rowH, x + w - 24, y + 98 + i * rowH, "rgba(42,38,34,0.14)", 2);
+        K.drawSideGrid(ctx, sides, { x: x + 32, y: y + 98, w: w - 60, h: rowH * sides.length, cols: 1, icon: 50, maxSize: 30, minSize: 20, family: "PF BoldItalic", color: "#2A2622", iconColor: p.note.label });
+        drawTape(ctx, 0, y, -3, tape);
+    });
+}
+
 async function draw(ctx, view, { theme }) {
     const christmas = theme === "christmas";
     const p = PALETTES[theme] || PALETTES.default;
@@ -204,12 +223,13 @@ async function draw(ctx, view, { theme }) {
 
     const tapes = p.tapes || [null, null];
     if (view.dishes.length === 1) {
-        const w = 560;
-        const photoH = 440;
-        const m = measurePolaroid(ctx, view.dishes[0], w, photoH, 52);
+        const withSides = view.sides.length > 0;
+        const w = withSides ? 500 : 560;
+        const photoH = withSides ? 380 : 440;
+        const m = measurePolaroid(ctx, view.dishes[0], w, photoH, withSides ? 46 : 52);
         drawPolaroid(ctx, view.dishes[0], m, {
-            cx: W / 2,
-            cy: 196 + m.height / 2,
+            cx: withSides ? 64 + w / 2 : W / 2,
+            cy: (withSides ? 210 : 196) + m.height / 2,
             w,
             photoH,
             angle: -2,
@@ -219,6 +239,7 @@ async function draw(ctx, view, { theme }) {
             index: 0,
             isMakeup: view.isMakeup,
         });
+        if (withSides) drawSideList(ctx, view.sides, p, tapes[1]);
     } else {
         const w = 440;
         const photoH = 380;

@@ -128,13 +128,16 @@ function drawBody(ctx, view, p, christmas) {
             K.text(ctx, fit.lines[0], nx, y + 34, { size: fit.size, family: "BVP ExtraBold", color: p.ink });
         });
     } else {
-        const y = rowsTop + 4;
-        K.fillRoundRect(ctx, BODY_X, y, 132, 132, 24, p.iconBg);
-        K.drawIcon(ctx, view.dishes[0], { x: BODY_X + 20, y: y + 20, size: 92, color: p.accent });
+        const compact = view.sides.length > 0;
+        const y = rowsTop + (compact ? -4 : 4);
+        const box = compact ? 128 : 132;
+        K.fillRoundRect(ctx, BODY_X, y, box, box, 24, p.iconBg);
+        K.drawIcon(ctx, view.dishes[0], { x: BODY_X + 20, y: y + 20, size: box - 40, color: p.accent });
         const nx = BODY_X + 160;
-        K.text(ctx, "SUẤT HÔM NAY", nx, y + 20, { size: 16, family: "BVP SemiBold", color: p.muted, letterSpacing: 2 });
-        const fit = K.fitText(ctx, view.dishes[0], { maxWidth: BODY_R - nx, maxLines: 2, maxSize: 56, minSize: 30, family: "BVP ExtraBold" });
-        K.drawLines(ctx, fit, nx, y + 40, { family: "BVP ExtraBold", color: p.ink, lineHeight: 1.05 });
+        K.text(ctx, "SUẤT HÔM NAY", nx, y + (compact ? 14 : 20), { size: 16, family: "BVP SemiBold", color: p.muted, letterSpacing: 2 });
+        const fit = K.fitText(ctx, view.dishes[0], { maxWidth: BODY_R - nx, maxLines: 2, maxSize: compact ? 46 : 56, minSize: 28, family: "BVP ExtraBold" });
+        K.drawLines(ctx, fit, nx, y + (compact ? 34 : 40), { family: "BVP ExtraBold", color: p.ink, lineHeight: 1.05 });
+        if (compact) K.drawSideGrid(ctx, view.sides, { x: BODY_X, y: y + box + 10, w: BODY_R - BODY_X, h: 96, cols: view.sides.length > 4 ? 3 : 2, icon: 38, maxSize: 26, color: p.ink, iconColor: p.accent });
     }
 
     // Chân vé: hành khách + ngày mai

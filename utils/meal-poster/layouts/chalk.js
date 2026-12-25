@@ -156,11 +156,11 @@ function drawHeader(ctx, view, p, christmas, magnetsLeft) {
 }
 
 // Trả về chiều cao 1 dòng món (đã fit) để căn giữa trước khi vẽ
-function measureRow(ctx, dish, single) {
+function measureRow(ctx, dish, single, compact = false) {
     const fit = K.fitText(ctx, dish, {
         maxWidth: RIGHT - (LEFT + 80),
-        maxLines: single ? 3 : 2,
-        maxSize: single ? 92 : 80,
+        maxLines: single && !compact ? 3 : 2,
+        maxSize: single && !compact ? 92 : 80,
         minSize: 40,
         family: "BVP ExtraBold",
     });
@@ -257,11 +257,12 @@ async function draw(ctx, view, { theme }) {
 
     // Các món, căn giữa theo chiều dọc vùng 230 .. đỉnh ô dưới
     const single = view.dishes.length === 1;
-    const rows = view.dishes.map((dish) => measureRow(ctx, dish, single));
+    const rows = view.dishes.map((dish) => measureRow(ctx, dish, single, view.sides.length > 0));
     const AMP_H = 84;
     const total = rows.reduce((sum, r) => sum + r.height, 0) + (rows.length - 1) * AMP_H;
     const areaTop = 236;
-    const areaBottom = H - FRAME - BORDER - 44 - 128 - 30;
+    const sidesH = view.sides.length ? 44 + view.sides.length * 50 : 0;
+    const areaBottom = H - FRAME - BORDER - 44 - 128 - 30 - sidesH;
     let y = areaTop + Math.max(0, (areaBottom - areaTop - total) / 2);
 
     rows.forEach((row, i) => {
@@ -272,6 +273,13 @@ async function draw(ctx, view, { theme }) {
         drawRow(ctx, row, single ? "món hôm nay" : ORDINALS[i], y, p);
         y += row.height;
     });
+
+    if (sidesH) {
+        // Món ăn kèm: gạch đầu dòng bằng phấn
+        K.text(ctx, "ăn kèm", LEFT + 80, areaBottom + 14, { size: 30, family: "PF BoldItalic", color: p.accent });
+        chalkUnderline(ctx, LEFT + 80, areaBottom + 36, 110, p.accent);
+        K.drawSideGrid(ctx, view.sides, { x: LEFT + 80, y: areaBottom + 48, w: RIGHT - LEFT - 80, h: sidesH - 48, cols: 1, icon: 38, maxSize: 32, color: p.chalk, iconColor: p.accent2 });
+    }
 
     drawBottomBox(ctx, view, p, christmas);
 }

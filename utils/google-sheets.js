@@ -83,6 +83,20 @@ async function resolveSheetName() {
 }
 
 /**
+ * Tên tab đầu tiên thỏa điều kiện (tab không cố định gid, vd "Thực đơn"), null nếu không có.
+ * @param {(title: string) => boolean} matches
+ */
+async function findSheetName(matches) {
+    if (!authClient) throw new Error("Google Auth chưa được khởi tạo");
+    const response = await sheets.spreadsheets.get({
+        spreadsheetId: process.env.SHEET_ID,
+        fields: "sheets.properties.title",
+        auth: authClient,
+    });
+    return (response.data.sheets || []).map((s) => s.properties.title).find(matches) || null;
+}
+
+/**
  * Tab đang dùng + toàn bộ dữ liệu của nó.
  * @returns {Promise<{ sheetName: string, rows: string[][] } | { error: string, sheetName?: string }>}
  */
@@ -99,5 +113,6 @@ module.exports = {
     initializeAuth,
     readSheetGrid,
     resolveSheetName,
+    findSheetName,
     readCurrentSheet,
 };

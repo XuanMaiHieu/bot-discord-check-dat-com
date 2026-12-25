@@ -172,6 +172,24 @@ function drawSideScroll(ctx, cx, w, c, p, christmas, index) {
     }
 }
 
+// Liễn 2 bên ghi món ăn kèm (nửa đầu bên trái, nửa sau bên phải)
+function drawSideDishScrolls(ctx, sides, c, p) {
+    const half = Math.ceil(sides.length / 2);
+    const w = 196;
+    const top = S_TOP + 30;
+    const bottom = S_BOTTOM - (p.tet ? 90 : 40);
+    const boxes = [];
+    [[152, half], [W - 152, sides.length - half]].forEach(([cx, n]) => {
+        drawScrollBody(ctx, cx, w, c, p, { top, bottom });
+        const h = (bottom - top - 60) / Math.max(1, n);
+        for (let i = 0; i < n; i++) {
+            boxes.push({ x: cx - w / 2 + 20, y: top + 30 + i * h, w: w - 40, h });
+            if (i > 0) K.line(ctx, cx - 34, top + 30 + i * h, cx + 34, top + 30 + i * h, c.line, 2);
+        }
+    });
+    K.drawSideCells(ctx, sides, boxes, { icon: 70, pad: 4, gap: 12, maxLines: 3, maxSize: 30, minSize: 18, family: "BVP ExtraBold", color: c.ink, iconColor: c.sub });
+}
+
 function drawFooter(ctx, view, p, christmas) {
     const f = view.footer;
     let label = p.tet ? `XUÂN ${view.tet.yearUpper}` : "LỜI NHẮN";
@@ -210,6 +228,9 @@ async function draw(ctx, view, { theme }) {
     if (view.isCombo) {
         drawDishScroll(ctx, view.dishes[0], "MÓN MỘT", 300, 372, p.scrolls[0], p, christmas, false);
         drawDishScroll(ctx, view.dishes[1], "MÓN HAI", W - 300, 372, p.scrolls[1], p, christmas, false);
+    } else if (view.sides.length) {
+        drawSideDishScrolls(ctx, view.sides, p.scrolls[1], p);
+        drawDishScroll(ctx, view.dishes[0], "MÓN HÔM NAY", CX, 450, p.scrolls[0], p, christmas, true);
     } else {
         drawSideScroll(ctx, 128, 122, p.scrolls[1], p, christmas, 0);
         drawSideScroll(ctx, W - 128, 122, p.scrolls[1], p, christmas, 1);

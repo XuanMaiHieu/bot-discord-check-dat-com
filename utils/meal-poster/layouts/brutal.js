@@ -68,7 +68,7 @@ function brutalBox(ctx, x, y, w, h, fill, { shadow = SHADOW, border = BORDER } =
     ctx.strokeRect(x + border / 2, y + border / 2, w - border, h - border);
 }
 
-function drawDecor(ctx, p, christmas) {
+function drawDecor(ctx, p, christmas, compact) {
     const rand = K.seededRandom("brutal-dots");
     for (const [cx, cy] of [[40, 40], [W - 160, H - 160]]) {
         for (let i = 0; i < 4; i++) {
@@ -82,7 +82,7 @@ function drawDecor(ctx, p, christmas) {
         return;
     }
     X.drawStar(ctx, 960, 200, 44, p.star, 0.32);
-    X.drawStar(ctx, 110, 900, 30, p.star, 0.32);
+    if (!compact) X.drawStar(ctx, 110, 900, 30, p.star, 0.32);
     if (christmas) {
         X.drawSnowfall(ctx, W, H, { count: 40, seed: "brutal-x", color: "rgba(255,255,255,0.3)", minR: 2, maxR: 5, area: [0, 360, W, H - 360] });
         X.drawCandyCane(ctx, 930, 380, 140, { angle: 12 });
@@ -142,10 +142,10 @@ function drawCard(ctx, dish, label, x, y, w, h, angle, head, iconColor) {
         const bodyY = oy + headH + BORDER + 22;
         // 1 món (card rộng): icon lớn bên phải, chữ bên trái. Combo: icon nhỏ trên chữ
         const wide = w > 600;
-        const iconSize = wide ? 230 : Math.min(130, h * 0.32);
-        K.drawIcon(ctx, dish, { x: wide ? ox + w - iconSize - 44 : ox + 22, y: bodyY + (wide ? 10 : 0), size: iconSize, color: iconColor });
+        const iconSize = wide ? Math.min(230, h * 0.62) : Math.min(130, h * 0.32);
+        K.drawIcon(ctx, dish, { x: wide ? ox + w - iconSize - 44 : ox + 22, y: wide ? bodyY - 22 + (h - headH - BORDER - iconSize) / 2 : bodyY, size: iconSize, color: iconColor });
         const maxW = wide ? w - 48 - iconSize - 60 : w - 48;
-        const fit = K.fitText(ctx, dish, { maxWidth: maxW, maxLines: 3, maxSize: wide ? 88 : 52, minSize: 30, family: "BVP ExtraBold" });
+        const fit = K.fitText(ctx, dish, { maxWidth: maxW, maxLines: h < 300 ? 2 : 3, maxSize: wide ? (h < 300 ? 78 : 88) : 52, minSize: 30, family: "BVP ExtraBold" });
         const th = K.blockHeight(fit, 1.04);
         K.drawLines(ctx, fit, ox + 24, wide ? bodyY - 22 + (h - headH - BORDER - th) / 2 : oy + h - 30 - th, { family: "BVP ExtraBold", color: "#111111", lineHeight: 1.04 });
     });
@@ -181,7 +181,7 @@ async function draw(ctx, view, { theme }) {
     const p = PALETTES[theme] || PALETTES.default;
     ctx.fillStyle = p.bg;
     ctx.fillRect(0, 0, W, H);
-    drawDecor(ctx, p, christmas);
+    drawDecor(ctx, p, christmas, view.sides.length > 0);
     drawHeader(ctx, view, p, christmas);
     drawHeadline(ctx, view, p);
 
@@ -195,13 +195,18 @@ async function draw(ctx, view, { theme }) {
             K.text(ctx, "VS", 0, 4, { size: 60, family: "BVP ExtraBold", color: p.vsInk, align: "center" });
         });
     } else {
-        drawCard(ctx, view.dishes[0], "HÔM NAY", PAD + 20, 420, W - PAD * 2 - 40, 400, -1.5, p.heads[0], iconColors[0]);
+        drawCard(ctx, view.dishes[0], "HÔM NAY", PAD + 20, 420, W - PAD * 2 - 40, view.sides.length ? 268 : 400, -1.5, p.heads[0], iconColors[0]);
+        if (view.sides.length) {
+            const boxes = K.splitRow(view.sides.length, PAD, 728, W - PAD * 2 - 8, 172, 20);
+            boxes.forEach((b, i) => brutalBox(ctx, b.x, b.y, b.w, b.h, i % 2 ? p.heads[1] : "#FFFFFF", { shadow: 8, border: 5 }));
+            K.drawSideCells(ctx, view.sides, boxes, { icon: 66, maxSize: 26, pad: 14, family: "BVP ExtraBold", color: "#111111" });
+        }
     }
     if (christmas) X.drawHolly(ctx, view.isCombo ? 470 : 1000, view.isCombo ? 410 : 420, 110, { angle: 18 });
 
     if (p.tet) {
         T.drawSprig(ctx, view.isCombo ? 270 : 540, 412, 130, { angle: -6 });
-        T.drawSprig(ctx, view.isCombo ? 1010 : 976, view.isCombo ? 850 : 806, 120, { angle: 150 });
+        T.drawSprig(ctx, view.isCombo ? 1010 : 976, view.isCombo ? 850 : view.sides.length ? 676 : 806, 120, { angle: 150 });
     }
 
     drawFooter(ctx, view, christmas, p.tet);

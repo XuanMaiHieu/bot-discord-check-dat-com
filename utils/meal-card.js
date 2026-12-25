@@ -20,6 +20,7 @@ const {
 } = require("./workdays");
 const { isEmptyMeal } = require("./meal-sheet");
 const { getDishEmoji, formatDishText } = require("./dish-emoji");
+const { splitDishParts } = require("./dish-icons");
 
 // customId của nút "📅 Xem cả tuần" (đăng ký trong commands/meal.js)
 const MEAL_WEEK_BUTTON_ID = "meal:week";
@@ -91,6 +92,7 @@ function buildWeekButton() {
  * @param {string} p.name - Tên người đặt
  * @param {Date} p.date - Ngày hôm nay
  * @param {string} p.food - Món hôm nay
+ * @param {Array<{role: string, name: string}>} p.sides - Món chung ăn kèm (poster 1 món đã vẽ sẵn)
  * @param {{date: Date, value: string}|null} p.tomorrow - Món ngày mai; null = không hiện dòng này
  * @param {boolean} p.weekendGreeting - Thứ 6 không có cơm thứ 7: hiện lời chúc cuối tuần
  * @param {string|null} p.posterFileName - Tên file poster đính kèm. Có poster thì thẻ
@@ -98,20 +100,25 @@ function buildWeekButton() {
  * @param {Array} p.extras - Component V2 do module chèn thêm (hook lunchCardExtras),
  *        đặt ngay trên hàng nút
  */
-function buildDailyMealCard({ name, date, food, tomorrow = null, weekendGreeting = false, posterFileName = null, extras = [] }) {
+function buildDailyMealCard({ name, date, food, sides = [], tomorrow = null, weekendGreeting = false, posterFileName = null, extras = [] }) {
     const container = new ContainerBuilder().setAccentColor(getWeekdayColor(date));
+    const sidesText = sides.length ? `🍚 Ăn kèm: ${sides.map((s) => cleanDish(s.name)).join(" · ")}` : null;
+    const sidesAlt = sides.length ? `. Ăn kèm: ${sides.map((s) => s.name).join(", ")}` : "";
 
     if (posterFileName) {
         container.addMediaGalleryComponents((g) =>
             g.addItems((item) =>
                 item
                     .setURL(`attachment://${posterFileName}`)
-                    .setDescription(`Cơm trưa ${formatLongDay(date)}: ${String(food).trim()} - ${String(name).trim()}`)
+                    .setDescription(`Cơm trưa ${formatLongDay(date)}: ${String(food).trim()} - ${String(name).trim()}${sidesAlt}`.slice(0, 1024))
             )
         );
+        // Poster combo 2 món không còn chỗ vẽ món ăn kèm
+        if (sidesText && splitDishParts(food).length > 1) addText(container, sidesText);
     } else {
         addText(container, `-# 🍽️ CƠM TRƯA HÔM NAY · ${upper(formatLongDay(date))}${makeupBadge(date)}`);
         addText(container, `# ${dishHeadline(food)}`);
+        if (sidesText) addText(container, sidesText);
         addText(container, `-# 👤 ${cleanText(name)}`);
 
         if (tomorrow) {

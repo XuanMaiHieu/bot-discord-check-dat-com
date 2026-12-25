@@ -134,12 +134,23 @@ function body(ctx, view, p, christmas, paint) {
         });
         y += rowH + 20;
     });
+    // Món ăn kèm: mỗi món 1 dòng như bill
+    if (view.sides.length) {
+        y += 14;
+        for (const side of view.sides) {
+            draw(() => {
+                row(ctx, `+ ${side.name}`, "x1", y, p, { size: 22, family: "JBM Medium" });
+            });
+            y += 34;
+        }
+        y -= 8;
+    }
     y += 4;
     draw(() => dashed(ctx, y, p));
     y += 34;
 
     // Tổng kết
-    draw(() => row(ctx, "SỐ LƯỢNG", single ? "1 MÓN · 1 SUẤT" : "2 MÓN · 1 SUẤT", y, p));
+    draw(() => row(ctx, "SỐ LƯỢNG", single ? (view.sides.length ? `1 MÓN CHÍNH · ${view.sides.length} MÓN KÈM` : "1 MÓN · 1 SUẤT") : "2 MÓN · 1 SUẤT", y, p));
     y += 34;
     draw(() => row(ctx, "LỜI NHẮN", p.tet ? view.tet.short.toLocaleUpperCase("vi-VN") : NOTES[christmas ? "christmas" : "default"][view.weekday], y, p));
     y += 40;

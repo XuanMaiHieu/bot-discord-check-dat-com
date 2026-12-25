@@ -148,13 +148,20 @@ function drawDishes(ctx, view, p, christmas) {
     K.text(ctx, p.kicker, CX, SPLIT_Y + 1, { size: 17, family: "BVP ExtraBold", color: "#FFFFFF", align: "center", letterSpacing: 3 });
 
     const top = SPLIT_Y + 30;
-    const bottom = 876;
+    const compact = view.sides.length > 0;
+    const sidesRows = Math.ceil(view.sides.length / 2);
+    const sidesH = Math.min(130, sidesRows * 58);
+    const bottom = compact ? 876 - sidesH - 14 : 876;
+    if (compact) {
+        K.line(ctx, PX + IN, bottom + 4, W - PX - IN, bottom + 4, p.rule, 2, [3, 9]);
+        K.drawSideGrid(ctx, view.sides, { x: PX + IN, y: bottom + 12, w: PW - IN * 2, h: sidesH, icon: 42, maxSize: 25, color: p.ink, iconColor: p.accent });
+    }
     const single = view.dishes.length === 1;
-    const icon = single ? 104 : 72;
+    const icon = compact ? 92 : single ? 104 : 72;
     const gap = 26;
     const maxWidth = PW - IN * 2 - icon - gap;
     const rows = view.dishes.map((dish) => {
-        const fit = K.fitText(ctx, dish, { maxWidth, maxLines: 2, maxSize: single ? 78 : 54, minSize: 28, family: "BVP ExtraBold" });
+        const fit = K.fitText(ctx, dish, { maxWidth, maxLines: 2, maxSize: compact ? 60 : single ? 78 : 54, minSize: 28, family: "BVP ExtraBold" });
         const textH = K.blockHeight(fit, 1.12);
         return { dish, fit, textH, h: Math.max(textH, icon) };
     });

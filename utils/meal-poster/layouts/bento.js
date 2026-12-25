@@ -79,7 +79,7 @@ function drawHeader(ctx, view, p, christmas) {
     K.text(ctx, nameFit.lines[0], nameRight, PAD + 50, { size: nameFit.size, family: "BVP ExtraBold", color: p.ink, align: "right" });
 }
 
-function drawDishTile(ctx, dish, index, x, y, w, h, t, christmas, total) {
+function drawDishTile(ctx, dish, index, x, y, w, h, t, christmas, total, compact = false) {
     K.fillRoundRect(ctx, x, y, w, h, 32, t.bg);
     K.strokeRoundRect(ctx, x + 1, y + 1, w - 2, h - 2, 31, t.border, 2);
 
@@ -88,7 +88,7 @@ function drawDishTile(ctx, dish, index, x, y, w, h, t, christmas, total) {
     ctx.clip();
     if (total > 1) K.text(ctx, `0${index + 1}`, x + w - 24, y + 84, { size: 160, family: "BVP ExtraBold", color: t.number, align: "right" });
     if (t.flower) {
-        T.drawBranch(ctx, x + w + 10, y + (total === 1 ? 40 : 150), total === 1 ? 430 : 260, {
+        T.drawBranch(ctx, x + w + 10, y + (compact ? 24 : total === 1 ? 40 : 150), compact ? 250 : total === 1 ? 430 : 260, {
             angle: 160,
             bend: total === 1 ? -25 : 20,
             kind: t.flower,
@@ -98,15 +98,18 @@ function drawDishTile(ctx, dish, index, x, y, w, h, t, christmas, total) {
     }
     ctx.restore();
 
-    const circle = total === 1 ? 190 : 150;
-    K.fillCircle(ctx, x + 36 + circle / 2, y + 36 + circle / 2, circle / 2, t.circle);
+    // Có hàng món ăn kèm thì ô này thấp lại: icon chuyển sang phải, chữ bên trái
+    const circle = compact ? 200 : total === 1 ? 190 : 150;
+    const ix = compact ? x + w - 48 - circle : x + 36;
+    const iy = compact ? y + (h - circle) / 2 + 20 : y + 36;
+    K.fillCircle(ctx, ix + circle / 2, iy + circle / 2, circle / 2, t.circle);
     const iconSize = circle * 0.62;
-    K.drawIcon(ctx, dish, { x: x + 36 + (circle - iconSize) / 2, y: y + 36 + (circle - iconSize) / 2, size: iconSize, color: t.icon || (christmas ? (index === 0 ? X.XMAS.green : X.XMAS.redDark) : t.ink) });
+    K.drawIcon(ctx, dish, { x: ix + (circle - iconSize) / 2, y: iy + (circle - iconSize) / 2, size: iconSize, color: t.icon || (christmas ? (index === 0 ? X.XMAS.green : X.XMAS.redDark) : t.ink) });
 
-    const maxWidth = w - 72;
+    const maxWidth = compact ? w - 72 - circle - 50 : w - 72;
     const fit = K.fitText(ctx, dish, { maxWidth, maxLines: 3, maxSize: total === 1 ? 84 : 56, minSize: 34, family: "BVP ExtraBold" });
     const textH = K.blockHeight(fit, 1.08);
-    const bottom = y + h - 36;
+    const bottom = compact ? y + (h + textH + 42) / 2 : y + h - 36;
     K.drawLines(ctx, fit, x + 36, bottom - textH, { family: "BVP ExtraBold", color: t.ink, lineHeight: 1.08 });
     const labelText = total === 1 ? "MÓN HÔM NAY" : `MÓN 0${index + 1}`;
     K.text(ctx, labelText, x + 36, bottom - textH - 22, { size: 20, family: "BVP Bold", color: t.label, letterSpacing: 2 });
@@ -172,15 +175,25 @@ async function draw(ctx, view, { theme }) {
     const footerH = 30;
     const bottomRowH = 250;
     const gridBottom = H - PAD - footerH - 16;
-    const dishH = gridBottom - top - GAP - bottomRowH;
+    const sidesH = view.sides.length ? 158 : 0; // hàng ô nhỏ món ăn kèm
+    const dishH = gridBottom - top - GAP - bottomRowH - (sidesH && sidesH + GAP);
     const colW = (W - PAD * 2 - GAP) / 2;
 
     if (view.dishes.length === 1) {
-        drawDishTile(ctx, view.dishes[0], 0, PAD, top, W - PAD * 2, dishH, p.tiles[0], christmas, 1);
+        drawDishTile(ctx, view.dishes[0], 0, PAD, top, W - PAD * 2, dishH, p.tiles[0], christmas, 1, view.sides.length > 0);
     } else {
         view.dishes.forEach((dish, i) => drawDishTile(ctx, dish, i, PAD + i * (colW + GAP), top, colW, dishH, p.tiles[i], christmas, 2));
     }
-    const rowY = top + dishH + GAP;
+    if (sidesH) {
+        const t = p.info;
+        const boxes = K.splitRow(view.sides.length, PAD, top + dishH + GAP, W - PAD * 2, sidesH, GAP);
+        for (const b of boxes) {
+            K.fillRoundRect(ctx, b.x, b.y, b.w, b.h, 26, t.bg);
+            K.strokeRoundRect(ctx, b.x + 1, b.y + 1, b.w - 2, b.h - 2, 25, t.border, 2);
+        }
+        K.drawSideCells(ctx, view.sides, boxes, { icon: 62, maxSize: 24, color: t.ink, iconColor: t.label });
+    }
+    const rowY = gridBottom - bottomRowH;
     drawInfoTile(ctx, view, PAD, rowY, colW, bottomRowH, p);
     drawMoodTile(ctx, view, PAD + colW + GAP, rowY, colW, bottomRowH, p, christmas);
 

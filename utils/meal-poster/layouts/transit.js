@@ -203,6 +203,21 @@ function drawStationLabel(ctx, x, anchorY, anchor, kicker, dish, maxWidth, maxSi
     K.drawLines(ctx, fit, x, top + kickerGap, { family: "BVP ExtraBold", color: p.ink, align: "center", lineHeight: 1.14 });
 }
 
+// Ga phụ: món ăn kèm, tên nằm trên tuyến
+function drawSideStops(ctx, sides, p) {
+    const x1 = 490;
+    const x2 = 1060;
+    const boxes = K.splitRow(sides.length, x1, LINE_Y - 104, x2 - x1, 72, 12);
+    const fits = K.fitSides(ctx, sides, { maxWidth: boxes[0].w, maxLines: 2, maxSize: 24, minSize: 15, family: "BVP ExtraBold" });
+    boxes.forEach((b, i) => {
+        const cx = b.x + b.w / 2;
+        K.fillCircle(ctx, cx, LINE_Y, 30, p.stationFill);
+        K.strokeCircle(ctx, cx, LINE_Y, 30, p.line, 7);
+        K.drawIcon(ctx, sides[i].name, { x: cx - 18, y: LINE_Y - 18, size: 36, color: p.line });
+        K.drawLines(ctx, fits[i], cx, LINE_Y - 46 - K.blockHeight(fits[i], 1.12), { family: "BVP ExtraBold", color: p.ink, align: "center" });
+    });
+}
+
 // Nhánh phụ cuối tuyến: ngày mai / cuối tuần. Không có gì thì không vẽ nhánh
 function drawBranch(ctx, view, p, christmas) {
     const f = view.footer;
@@ -243,7 +258,12 @@ async function draw(ctx, view, { theme }) {
     drawBranch(ctx, view, p, christmas);
     drawTrack(ctx, p, christmas);
 
-    if (view.dishes.length === 1) {
+    if (view.sides.length) {
+        const x = 270;
+        drawStation(ctx, x, 70, view.dishes[0], p, christmas);
+        drawStationLabel(ctx, x, LINE_Y - 70 - (christmas ? 26 : 16), "above", p.tet ? "GA MÙA XUÂN" : christmas ? "GA TRUNG TÂM NOEL" : "GA TRUNG TÂM", view.dishes[0], 420, 44, p, 92);
+        drawSideStops(ctx, view.sides, p);
+    } else if (view.dishes.length === 1) {
         const x = 520;
         drawStation(ctx, x, 70, view.dishes[0], p, christmas);
         drawStationLabel(ctx, x, LINE_Y - 70 - (christmas ? 26 : 16), "above", p.tet ? "GA MÙA XUÂN" : christmas ? "GA TRUNG TÂM NOEL" : "GA TRUNG TÂM", view.dishes[0], 620, 48, p, 96);
